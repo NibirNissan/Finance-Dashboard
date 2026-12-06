@@ -54,6 +54,11 @@ app.use(
 
 app.use("/api", router);
 
+// Unknown API routes should return JSON 404, not the SPA's index.html.
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "Not found" });
+});
+
 // In production, serve the built Vite frontend and fall back to index.html
 // for client-side routing. __dirname is injected by the esbuild banner and
 // resolves to artifacts/api-server/dist — two levels up reaches the web dist.

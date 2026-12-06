@@ -1,0 +1,23 @@
+# Render Blueprint for Finance Dashboard (single Node web service).
+# The API server also serves the built Vite frontend in production.
+services:
+  - type: web
+    name: Finance-Dashboard
+    runtime: node
+    region: oregon
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile && pnpm run build
+    startCommand: pnpm start
+    healthCheckPath: /api/healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: CLERK_PUBLISHABLE_KEY
+        sync: false
+      # Read by Vite at build time; must be set before the build runs.
+      - key: VITE_CLERK_PUBLISHABLE_KEY
+        sync: false
