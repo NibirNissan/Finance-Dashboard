@@ -63,9 +63,12 @@ CREATE TABLE IF NOT EXISTS users (
 -- ── categories ─────────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS categories (
-  id      SERIAL PRIMARY KEY,
-  name    TEXT    NOT NULL,
-  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
+  id         SERIAL PRIMARY KEY,
+  name       TEXT        NOT NULL UNIQUE,
+  icon       TEXT,
+  is_active  BOOLEAN     NOT NULL DEFAULT TRUE,
+  sort_order INTEGER     NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- ── expenses ───────────────────────────────────────────────────────────────
@@ -108,10 +111,6 @@ CREATE TABLE IF NOT EXISTS system_settings (
   updated_at               TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Seed one settings row if the table is empty
-INSERT INTO system_settings (id)
-  SELECT 1
-  WHERE NOT EXISTS (SELECT 1 FROM system_settings WHERE id = 1);
 
 -- ── payment_requests ───────────────────────────────────────────────────────
 
@@ -142,6 +141,135 @@ CREATE TABLE IF NOT EXISTS admin_logs (
   description TEXT    NOT NULL,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- ── Repair tables created by older versions of this migration ─────────────
+-- An earlier release created some tables with different columns. CREATE
+-- TABLE IF NOT EXISTS skips those, so bring them in line here: rename or
+-- relax legacy columns and add any missing ones. Nothing is dropped.
+
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_name = 'users' AND column_name = 'clerk_id')
+     AND NOT EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_name = 'users' AND column_name = 'clerk_user_id') THEN
+    ALTER TABLE users RENAME COLUMN clerk_id TO clerk_user_id;
+  END IF;
+END $$;
+
+DO $$
+DECLARE r record;
+BEGIN
+  -- Legacy NOT NULL columns the current app never writes.
+  FOR r IN SELECT * FROM (VALUES
+      ('users', 'clerk_id'),
+      ('users', 'clerk_user_id'),
+      ('categories', 'user_id'),
+      ('pricing_plans', 'name'),
+      ('system_settings', 'key'),
+      ('admin_logs', 'action')
+    ) AS t(tbl, col)
+  LOOP
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+               WHERE table_name = r.tbl AND column_name = r.col) THEN
+      EXECUTE format('ALTER TABLE %I ALTER COLUMN %I DROP NOT NULL', r.tbl, r.col);
+    END IF;
+  END LOOP;
+END $$;
+
+ALTER TABLE users
+  ADD COLUMN IF NOT EXISTS clerk_user_id       TEXT,
+  ADD COLUMN IF NOT EXISTS password_hash       TEXT,
+  ADD COLUMN IF NOT EXISTS phone               TEXT,
+  ADD COLUMN IF NOT EXISTS account_type        account_type,
+  ADD COLUMN IF NOT EXISTS role                user_role   NOT NULL DEFAULT 'user',
+  ADD COLUMN IF NOT EXISTS subscription_plan   TEXT        NOT NULL DEFAULT 'free',
+  ADD COLUMN IF NOT EXISTS subscription_expiry TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS status              user_status NOT NULL DEFAULT 'active',
+  ADD COLUMN IF NOT EXISTS created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+UPDATE users SET name = split_part(email, '@', 1) WHERE name IS NULL;
+ALTER TABLE users ALTER COLUMN name SET NOT NULL;
+
+DO $$ BEGIN
+  CREATE UNIQUE INDEX IF NOT EXISTS users_clerk_user_id_unique ON users (clerk_user_id);
+EXCEPTION WHEN others THEN NULL;
+END $$;
+
+ALTER TABLE categories
+  ADD COLUMN IF NOT EXISTS icon       TEXT,
+  ADD COLUMN IF NOT EXISTS is_active  BOOLEAN     NOT NULL DEFAULT TRUE,
+  ADD COLUMN IF NOT EXISTS sort_order INTEGER     NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+DO $$ BEGIN
+  CREATE UNIQUE INDEX IF NOT EXISTS categories_name_unique ON categories (name);
+EXCEPTION WHEN others THEN NULL;
+END $$;
+
+ALTER TABLE expenses
+  ADD COLUMN IF NOT EXISTS type expense_type NOT NULL DEFAULT 'one-time',
+  ADD COLUMN IF NOT EXISTS note TEXT;
+
+ALTER TABLE pricing_plans
+  ADD COLUMN IF NOT EXISTS plan_name          TEXT,
+  ADD COLUMN IF NOT EXISTS slug               TEXT,
+  ADD COLUMN IF NOT EXISTS duration_in_months INTEGER,
+  ADD COLUMN IF NOT EXISTS sort_order         INTEGER     NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_name = 'pricing_plans' AND column_name = 'name') THEN
+    UPDATE pricing_plans SET plan_name = name WHERE plan_name IS NULL;
+  END IF;
+END $$;
+UPDATE pricing_plans SET plan_name = 'Plan ' || id WHERE plan_name IS NULL;
+UPDATE pricing_plans SET slug = 'plan-' || id WHERE slug IS NULL;
+UPDATE pricing_plans SET duration_in_months = 1 WHERE duration_in_months IS NULL;
+UPDATE pricing_plans SET features = '{}' WHERE features IS NULL;
+ALTER TABLE pricing_plans
+  ALTER COLUMN plan_name SET NOT NULL,
+  ALTER COLUMN slug SET NOT NULL,
+  ALTER COLUMN duration_in_months SET NOT NULL,
+  ALTER COLUMN features SET DEFAULT '{}',
+  ALTER COLUMN features SET NOT NULL;
+
+DO $$ BEGIN
+  CREATE UNIQUE INDEX IF NOT EXISTS pricing_plans_slug_unique ON pricing_plans (slug);
+EXCEPTION WHEN others THEN NULL;
+END $$;
+
+ALTER TABLE system_settings
+  ADD COLUMN IF NOT EXISTS announcement_text      TEXT        NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS is_announcement_active BOOLEAN     NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS allow_registrations    BOOLEAN     NOT NULL DEFAULT TRUE,
+  ADD COLUMN IF NOT EXISTS bkash_number           TEXT        NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS nagad_number           TEXT        NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS updated_at             TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+-- Seed one settings row if the table is empty
+INSERT INTO system_settings (id)
+  SELECT 1
+  WHERE NOT EXISTS (SELECT 1 FROM system_settings WHERE id = 1);
+SELECT setval(pg_get_serial_sequence('system_settings', 'id'),
+              GREATEST((SELECT MAX(id) FROM system_settings), 1));
+
+ALTER TABLE admin_logs
+  ADD COLUMN IF NOT EXISTS action_type TEXT,
+  ADD COLUMN IF NOT EXISTS description TEXT,
+  ADD COLUMN IF NOT EXISTS created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_name = 'admin_logs' AND column_name = 'action') THEN
+    UPDATE admin_logs SET action_type = action WHERE action_type IS NULL;
+  END IF;
+END $$;
+UPDATE admin_logs SET action_type = 'unknown' WHERE action_type IS NULL;
+UPDATE admin_logs SET description = '' WHERE description IS NULL;
+ALTER TABLE admin_logs
+  ALTER COLUMN action_type SET NOT NULL,
+  ALTER COLUMN description SET NOT NULL;
 `;
 
 export async function runMigrations(): Promise<void> {
