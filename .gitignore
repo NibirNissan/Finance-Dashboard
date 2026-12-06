@@ -47,3 +47,9 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+.neon
+
+# Local env files (Neon connection strings etc.)
+.env
+.env.*
+!.env.example
