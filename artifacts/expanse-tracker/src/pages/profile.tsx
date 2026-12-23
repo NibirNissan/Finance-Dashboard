@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { useLocalUser } from "@/hooks/use-local-user";
 import { useToast } from "@/hooks/use-toast";
+import { InstallCard } from "@/components/install-app";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -165,6 +166,8 @@ export default function Profile() {
             {saving ? "Saving…" : "Save changes"}
           </Button>
         </form>
+
+        <InstallCard />
 
         {/* Danger zone */}
         <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-6 dark:bg-slate-800 dark:border-slate-700">
