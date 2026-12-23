@@ -1,20 +1,20 @@
-import { useMemo, useState, useEffect } from "react";
-import type { FormEvent, ReactNode } from "react";
+import { useMemo, useRef, useState, useEffect } from "react";
 import { useLocation } from "wouter";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalUser } from "@/hooks/use-local-user";
 import {
-  useCreateExpense,
-  useDeleteExpense,
   useGetExpenseHistory,
   useGetMonthlySummary,
   useListExpenses,
-  useUpdateExpense,
+  createExpense,
+  deleteExpense,
+  updateExpense,
   getListExpensesQueryKey,
   getGetMonthlySummaryQueryKey,
   getGetExpenseHistoryQueryKey,
 } from "@workspace/api-client-react";
-import type { Expense, ExpenseInput } from "@workspace/api-client-react";
+import type { Expense } from "@workspace/api-client-react";
+import { AnimatePresence, LazyMotion, MotionConfig, domAnimation, m } from "framer-motion";
 import {
   BarChart,
   Bar,
@@ -24,8 +24,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import type { jsPDF as JsPDF } from "jspdf";
 import {
   ArrowLeft,
   ArrowRight,
@@ -47,6 +46,27 @@ import {
   User,
   X,
 } from "lucide-react";
+import { AnimatedMoney } from "@/components/animated-money";
+import { ExpenseSheet } from "@/components/expense-sheet";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { ToastAction } from "@/components/ui/toast";
+import { useScrollingDown } from "@/hooks/use-scrolling-down";
+import { toast } from "@/hooks/use-toast";
+import {
+  DEFAULT_CATEGORIES,
+  draftFrom,
+  draftToInput,
+  localDay,
+  sortByUse,
+  suggestionsFrom,
+} from "@/lib/expense-draft";
+import type { ExpenseDraft } from "@/lib/expense-draft";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 const CATEGORY_PALETTE = ["#42647b", "#c49435", "#bf6654", "#5c7a5e", "#7b5c78", "#7b6e5c"];
@@ -54,7 +74,17 @@ const KNOWN_COLORS: Record<string, string> = { Utilities: "#42647b", Bazar: "#c4
 function getCategoryColor(name: string, index: number): string {
   return KNOWN_COLORS[name] ?? CATEGORY_PALETTE[index % CATEGORY_PALETTE.length];
 }
-const currentMonth = new Date().toISOString().slice(0, 7);
+/** Fixed colors for the known names; the rest take palette colors nobody uses yet. */
+function assignCategoryColors(names: string[]): Record<string, string> {
+  const taken = new Set(names.map((name) => KNOWN_COLORS[name]));
+  const free = CATEGORY_PALETTE.filter((color) => !taken.has(color));
+  const pool = free.length > 0 ? free : CATEGORY_PALETTE;
+  let next = 0;
+  return Object.fromEntries(
+    names.map((name) => [name, KNOWN_COLORS[name] ?? pool[next++ % pool.length]]),
+  );
+}
+const currentMonth = localDay().slice(0, 7);
 const money = (amount: number) =>
   `৳${new Intl.NumberFormat("en-BD", {
     minimumFractionDigits: 2,
@@ -81,185 +111,37 @@ const shiftMonth = (month: string, amount: number) => {
   return date.toISOString().slice(0, 7);
 };
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="grid gap-1.5 text-[11px] font-semibold uppercase tracking-[.13em] text-muted-foreground">
-      <span>{label}</span>
-      {children}
-    </label>
-  );
-}
+const ROWS_SHOWN = 8;
 
-function ExpenseForm({
-  initial,
-  onDone,
-  onCancel,
-  availableCategories = ["Utilities", "Bazar", "One-Time"],
-}: {
-  initial?: Expense;
-  onDone: () => void;
-  onCancel?: () => void;
-  availableCategories?: string[];
-}) {
-  const create = useCreateExpense();
-  const update = useUpdateExpense();
-  const [form, setForm] = useState<ExpenseInput>({
-    title: initial?.title ?? "",
-    amount: initial?.amount ?? 0,
-    category: initial?.category ?? availableCategories[0] ?? "",
-    date: initial ? dateOnly(initial.date) : new Date().toISOString().slice(0, 10),
-    type: (initial?.type as ExpenseInput["type"]) ?? "one-time",
-    note: initial?.note ?? "",
-  });
-  const set = (key: keyof ExpenseInput, value: string | number) =>
-    setForm((valueBefore) => ({ ...valueBefore, [key]: value }));
-  const pending = create.isPending || update.isPending;
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!form.title.trim() || Number(form.amount) <= 0) return;
-    const data = {
-      data: {
-        ...form,
-        title: form.title.trim(),
-        amount: Number(form.amount),
-        note: form.note?.trim() || null,
-      },
-    };
-    if (initial) {
-      update.mutate({ id: initial.id, ...data }, { onSuccess: onDone });
-    } else {
-      create.mutate(data, { onSuccess: onDone });
-    }
-  };
-
-  return (
-    <form onSubmit={submit} className="grid gap-4">
-      <div className="flex items-center justify-between">
-        <h3 className="font-serif text-2xl">
-          {initial ? "Edit expense" : "Add an expense"}
-        </h3>
-        {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            aria-label="Close form"
-            data-testid="button-close-form"
-            className="rounded-full p-2 text-muted-foreground hover:bg-muted"
-          >
-            <X size={18} />
-          </button>
-        )}
-      </div>
-      <Field label="What was it?">
-        <input
-          autoFocus
-          value={form.title}
-          onChange={(event) => set("title", event.target.value)}
-          placeholder="e.g. Electric bill"
-          data-testid="input-expense-title"
-               className="h-11 min-h-11 rounded-lg border bg-background px-3 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/10"
-        />
-      </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Amount">
-          <div className="relative">
-            <span className="absolute left-3 top-2.5 text-muted-foreground">৳</span>
-            <input
-              type="number"
-              min="0.01"
-              step="0.01"
-              value={form.amount || ""}
-              onChange={(event) => set("amount", Number(event.target.value))}
-              placeholder="0.00"
-              data-testid="input-expense-amount"
-               className="h-11 min-h-11 w-full rounded-lg border bg-background pl-7 pr-3 outline-none focus:border-primary"
-            />
-          </div>
-        </Field>
-        <Field label="Date">
-          <input
-            type="date"
-            value={form.date}
-            onChange={(event) => set("date", event.target.value)}
-            data-testid="input-expense-date"
-             className="h-11 min-h-11 rounded-lg border bg-background px-3 outline-none focus:border-primary"
-          />
-        </Field>
-      </div>
-      <Field label="Category">
-        <div className="grid grid-cols-3 gap-2">
-          {availableCategories.map((category) => (
-            <button
-              type="button"
-              key={category}
-              onClick={() => set("category", category)}
-              data-testid={`button-category-${category}`}
-               className={`min-h-11 rounded-lg border px-2 py-2.5 text-xs font-semibold transition ${
-                form.category === category
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "bg-background hover:bg-muted"
-              }`}
-            >
-              {category}
-            </button>
-          ))}
-        </div>
-      </Field>
-      <Field label="Type">
-        <div className="flex rounded-lg border border-border overflow-hidden">
-          {(["one-time", "recurring"] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => set("type", t)}
-              className={`flex-1 py-2.5 text-sm font-medium transition-colors ${
-                form.type === t
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-background text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              {t === "one-time" ? "One-time" : "Recurring"}
-            </button>
-          ))}
-        </div>
-      </Field>
-      <Field label="Note (Optional)">
-        <textarea
-          value={form.note ?? ""}
-          onChange={(event) => set("note", event.target.value)}
-          placeholder="Add a little context"
-          maxLength={500}
-          rows={3}
-          data-testid="input-expense-note"
-          className="min-h-11 resize-y rounded-lg border bg-background px-3 py-2.5 text-sm outline-none focus:border-primary"
-        />
-      </Field>
-      <button
-        disabled={pending}
-        data-testid="button-save-expense"
-         className="mt-1 flex h-11 min-h-11 items-center justify-center gap-2 rounded-lg bg-primary font-semibold text-primary-foreground transition hover:-translate-y-0.5 disabled:opacity-60"
-      >
-        {pending && <Loader2 size={16} className="animate-spin" />}
-        {initial ? "Save changes" : "Add to ledger"}
-      </button>
-    </form>
-  );
-}
+/** Fades a section up the first time it scrolls into view. */
+const reveal = {
+  initial: { opacity: 0, y: 18 },
+  whileInView: { opacity: 1, y: 0 },
+  viewport: { once: true, margin: "0px 0px -40px 0px" },
+  transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
+} as const;
 
 export default function Dashboard() {
   const { user, logout } = useLocalUser();
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
-  const [showForm, setShowForm] = useState(false);
-  const [editing, setEditing] = useState<Expense>();
-  const [deleting, setDeleting] = useState<number>();
+  const [sheet, setSheet] = useState<{
+    open: boolean;
+    key: number;
+    initial: ExpenseDraft;
+    editing?: Expense;
+  }>(() => ({ open: false, key: 0, initial: draftFrom() }));
+  const [deleting, setDeleting] = useState<Expense>();
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const scrollingDown = useScrollingDown();
   const [filter, setFilter] = useState<string>("All");
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const [darkMode, setDarkMode] = useState(false);
 
   const { data: fetchedCategories = [] } = useQuery<{ id: number; name: string; icon: string | null; isActive: boolean; sortOrder: number }[]>({
     queryKey: ["public-categories"],
-    queryFn: async () => { const r = await fetch(`${BASE_URL}/api/categories`); return r.json(); },
+    queryFn: async () => { const r = await fetch(`${BASE_URL}/api/categories`); if (!r.ok) throw new Error(`Categories fetch failed: ${r.status}`); return r.json(); },
     staleTime: 60_000,
   });
   const { data: settings } = useQuery<{ announcementText: string; isAnnouncementActive: boolean; allowRegistrations: boolean }>({
@@ -273,11 +155,6 @@ export default function Dashboard() {
     staleTime: 60_000,
     enabled: !!user,
   });
-  const categoryColorMap = useMemo(() => {
-    const map: Record<string, string> = {};
-    fetchedCategories.forEach((c, i) => { map[c.name] = getCategoryColor(c.name, i); });
-    return map;
-  }, [fetchedCategories]);
 
   // History covers the 6 months ending on the selected month
   const historyTo = selectedMonth;
@@ -286,6 +163,28 @@ export default function Dashboard() {
   const list = useListExpenses({
     query: { queryKey: getListExpensesQueryKey() },
   });
+  // What can be picked for a new expense
+  const categories = useMemo(
+    () => (fetchedCategories.length > 0 ? fetchedCategories.map((c) => c.name) : DEFAULT_CATEGORIES),
+    [fetchedCategories],
+  );
+  // Plus any that past expenses still use, so their totals never go missing
+  const allCategories = useMemo(
+    () => [...new Set([...categories, ...(list.data ?? []).map((e) => e.category).filter(Boolean)])],
+    [categories, list.data],
+  );
+  const categoryColorMap = useMemo(
+    () => assignCategoryColors(allCategories),
+    [allCategories],
+  );
+  const pickerCategories = useMemo(
+    () => sortByUse(sheet.editing ? allCategories : categories, list.data ?? []),
+    [sheet.editing, allCategories, categories, list.data],
+  );
+  const suggestions = useMemo(
+    () => suggestionsFrom(list.data ?? [], categories),
+    [list.data, categories],
+  );
   const summary = useGetMonthlySummary(
     { month: selectedMonth },
     {
@@ -302,7 +201,6 @@ export default function Dashboard() {
       },
     },
   );
-  const remove = useDeleteExpense();
 
   useEffect(() => {
     const savedTheme = window.localStorage.getItem("expanse-theme");
@@ -325,38 +223,155 @@ export default function Dashboard() {
     [list.data, selectedMonth],
   );
   const visible = filter === "All" ? expenses : expenses.filter((expense) => expense.category === filter);
-  const total =
-    summary.data?.total ?? expenses.reduce((sum, expense) => sum + expense.amount, 0);
-  const count = summary.data?.transactionCount ?? expenses.length;
+  // The full list is the freshest source: it already holds entries still being saved
+  const total = list.data
+    ? expenses.reduce((sum, expense) => sum + expense.amount, 0)
+    : (summary.data?.total ?? 0);
+  const count = list.data ? expenses.length : (summary.data?.transactionCount ?? 0);
   const grouped = useMemo(
     () =>
-      fetchedCategories.map(({ name: category }) => ({
+      allCategories.map((category) => ({
         category,
-        total:
-          summary.data?.byCategory?.find((item) => item.category === category)?.total ??
-          expenses
-            .filter((expense) => expense.category === category)
-            .reduce((sum, expense) => sum + expense.amount, 0),
+        total: list.data
+          ? expenses
+              .filter((expense) => expense.category === category)
+              .reduce((sum, expense) => sum + expense.amount, 0)
+          : (summary.data?.byCategory?.find((item) => item.category === category)?.total ?? 0),
       })),
-    [summary.data, expenses, fetchedCategories],
+    [summary.data, list.data, expenses, allCategories],
   );
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: getListExpensesQueryKey() });
-    void queryClient.invalidateQueries({
-      queryKey: getGetMonthlySummaryQueryKey({ month: selectedMonth }),
-    });
-    void queryClient.invalidateQueries({
-      queryKey: getGetExpenseHistoryQueryKey({ from: historyFrom, to: historyTo }),
-    });
+    void queryClient.invalidateQueries({ queryKey: getGetMonthlySummaryQueryKey() });
+    void queryClient.invalidateQueries({ queryKey: getGetExpenseHistoryQueryKey() });
   };
-  const done = () => {
-    setShowForm(false);
-    setEditing(undefined);
-    refresh();
+
+  // ── Saving: the list changes at once and the server catches up behind it ────
+  const savesInFlight = useRef(0);
+  const nextTempId = useRef(-1);
+  // Real id -> the temporary id its row was first drawn with, so the row stays put
+  const rowKeys = useRef(new Map<number, number>());
+  // Rows whose arrival highlight has played, so changing filters doesn't replay it
+  const highlighted = useRef(new Set<number>());
+
+  const setExpenses = (change: (before: Expense[]) => Expense[]) =>
+    queryClient.setQueryData<Expense[]>(getListExpensesQueryKey(), (before) => change(before ?? []));
+
+  /** Refetching while another save is under way would drop its row from the list. */
+  const settle = () => {
+    savesInFlight.current -= 1;
+    if (savesInFlight.current === 0) refresh();
   };
+
+  const openAdd = (draft: ExpenseDraft = draftFrom()) =>
+    setSheet((before) => ({ open: true, key: before.key + 1, initial: draft }));
+  const openEdit = (expense: Expense, draft: ExpenseDraft = draftFrom(expense)) =>
+    setSheet((before) => ({ open: true, key: before.key + 1, initial: draft, editing: expense }));
+  const closeSheet = () => setSheet((before) => ({ ...before, open: false }));
+
+  const removeExpense = async (expense: Expense): Promise<boolean> => {
+    savesInFlight.current += 1;
+    try {
+      await deleteExpense(expense.id);
+      await queryClient.cancelQueries({ queryKey: getListExpensesQueryKey() });
+      setExpenses((before) => before.filter((item) => item.id !== expense.id));
+      return true;
+    } catch {
+      toast({
+        variant: "destructive",
+        title: `Couldn’t remove ${expense.title}`,
+        description: "Check your connection, then try again.",
+      });
+      return false;
+    } finally {
+      settle();
+    }
+  };
+
+  const save = async (draft: ExpenseDraft) => {
+    const editing = sheet.editing;
+    const input = draftToInput(draft);
+    const tempId = nextTempId.current--;
+    const optimistic: Expense = {
+      id: editing?.id ?? tempId,
+      createdAt: editing?.createdAt ?? new Date().toISOString(),
+      ...input,
+      type: draft.type,
+    };
+
+    closeSheet();
+    // Go to where the entry landed, so the person sees it arrive
+    setSelectedMonth(input.date.slice(0, 7));
+    if (filter !== "All" && filter !== input.category) setFilter("All");
+
+    savesInFlight.current += 1;
+    try {
+      await queryClient.cancelQueries({ queryKey: getListExpensesQueryKey() });
+      setExpenses((before) =>
+        editing
+          ? before.map((item) => (item.id === editing.id ? optimistic : item))
+          : [optimistic, ...before],
+      );
+      const saved = editing
+        ? await updateExpense(editing.id, input)
+        : await createExpense(input);
+      if (!editing) rowKeys.current.set(saved.id, tempId);
+      setExpenses((before) => before.map((item) => (item.id === optimistic.id ? saved : item)));
+      toast({
+        title: editing ? "Changes saved" : `Added ${money(saved.amount)}`,
+        description: `${saved.title}, ${prettyDate(saved.date)}`,
+        action: editing ? undefined : (
+          <ToastAction altText="Undo adding this expense" onClick={() => void removeExpense(saved)}>
+            Undo
+          </ToastAction>
+        ),
+      });
+    } catch {
+      setExpenses((before) =>
+        editing
+          ? before.map((item) => (item.id === editing.id ? editing : item))
+          : before.filter((item) => item.id !== tempId),
+      );
+      toast({
+        variant: "destructive",
+        duration: 20_000,
+        title: `Couldn’t save ${input.title}`,
+        description: "Check your connection. What you typed is kept.",
+        action: (
+          <ToastAction
+            altText="Reopen the form and try again"
+            onClick={() => (editing ? openEdit(editing, draft) : openAdd(draft))}
+          >
+            Try again
+          </ToastAction>
+        ),
+      });
+    } finally {
+      settle();
+    }
+  };
+
+  // Press N anywhere on the page to add an expense
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== "n" || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement;
+      if (target.closest("input, textarea, select, [role=dialog], [role=alertdialog]")) return;
+      event.preventDefault();
+      openAdd();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const toggleTheme = () => setDarkMode((enabled) => !enabled);
-  const downloadReport = () => {
+  const downloadReport = async () => {
+    // Loaded on demand: the PDF library is large and most visits never need it
+    const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+      import("jspdf"),
+      import("jspdf-autotable"),
+    ]);
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
     doc.setFillColor(33, 53, 73);
@@ -392,7 +407,7 @@ export default function Dashboard() {
       headStyles: { fillColor: [238, 232, 214], textColor: [33, 53, 73], fontStyle: "bold" },
       columnStyles: { 1: { halign: "right" } },
     });
-    const tableEnd = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 350;
+    const tableEnd = (doc as JsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 350;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(12);
     doc.text("ITEMIZED EXPENSES", 42, tableEnd + 40);
@@ -419,6 +434,8 @@ export default function Dashboard() {
   };
 
   return (
+    <LazyMotion features={domAnimation} strict>
+    <MotionConfig reducedMotion="user">
     <div className="grain min-h-[100dvh] bg-background">
       <aside className="fixed inset-y-0 left-0 z-10 hidden w-[238px] flex-col bg-sidebar px-6 py-7 text-sidebar-foreground md:flex">
         <div className="flex items-center gap-2.5">
@@ -525,14 +542,12 @@ export default function Dashboard() {
                 <RefreshCw size={17} />
               </button>
               <button
-                onClick={() => {
-                  setEditing(undefined);
-                  setShowForm(true);
-                }}
+                onClick={() => openAdd()}
                 data-testid="button-quick-add"
-                className="flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5"
+                title="Add expense (N)"
+                className="hidden md:flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5"
               >
-                <Plus size={17} /> <span className="hidden sm:inline">Quick add</span>
+                <Plus size={17} /> Add expense
               </button>
             </div>
           </div>
@@ -559,7 +574,7 @@ export default function Dashboard() {
               </button>
             </div>
             <button
-              onClick={downloadReport}
+              onClick={() => void downloadReport()}
               data-testid="button-download-report"
               className="flex items-center gap-2 rounded-lg border bg-card px-3.5 py-2.5 text-sm font-semibold text-foreground shadow-sm transition hover:-translate-y-0.5 hover:bg-muted"
             >
@@ -568,7 +583,7 @@ export default function Dashboard() {
             </button>
           </div>
         </header>
-         <div className="mx-auto max-w-[1240px] px-4 py-5 sm:px-5 sm:py-7 md:px-10 md:py-10">
+         <div className="mx-auto max-w-[1240px] px-4 pb-28 pt-5 sm:px-5 sm:pt-7 md:px-10 md:py-10">
           <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
              <section className="relative overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground shadow-lg sm:p-6 md:p-8 rise">
               <div className="absolute -right-10 -top-16 size-64 rounded-full border-[28px] border-accent/20" />
@@ -579,7 +594,7 @@ export default function Dashboard() {
                   <CalendarDays size={18} className="text-accent" />
                 </div>
                  <p data-testid="text-total-expenses" className="mt-6 font-mono text-4xl tracking-[-.08em] sm:mt-7 sm:text-5xl md:text-6xl">
-                  {money(total)}
+                  <AnimatedMoney value={total} format={money} />
                 </p>
                 <div className="mt-7 flex items-end justify-between">
                   <p className="text-sm text-primary-foreground/60">
@@ -618,7 +633,7 @@ export default function Dashboard() {
             </section>
           </div>
           {/* Spending trend chart */}
-          <section className="mt-8 rounded-2xl border bg-card p-6 shadow-sm md:p-8 rise delay-2">
+          <m.section {...reveal} className="mt-8 rounded-2xl border bg-card p-6 shadow-sm md:p-8">
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[.15em] text-muted-foreground">Month over month</p>
@@ -688,21 +703,21 @@ export default function Dashboard() {
                 </ResponsiveContainer>
               );
             })()}
-          </section>
+          </m.section>
 
-          <section className="mt-8 rise delay-3">
+          <m.section {...reveal} className="mt-8">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[.15em] text-muted-foreground">The paper trail</p>
                  <h2 className="mt-1 font-serif text-2xl sm:text-3xl">Recent expenses</h2>
               </div>
-              <div className="flex gap-1 rounded-lg bg-muted p-1">
-                {(["All", ...fetchedCategories.map(c => c.name)]).map((category) => (
+              <div className="no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-lg bg-muted p-1">
+                {["All", ...allCategories].map((category) => (
                   <button
                     key={category}
                     onClick={() => setFilter(category)}
                     data-testid={`button-filter-${category}`}
-                    className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${filter === category ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                    className={`shrink-0 rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${filter === category ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                   >
                     {category}
                   </button>
@@ -725,62 +740,116 @@ export default function Dashboard() {
                   <div className="grid size-12 place-items-center rounded-full bg-accent/25 text-primary"><ReceiptText size={22} /></div>
                   <p className="font-serif text-2xl">{filter === "All" ? "A clean page." : `No ${filter.toLowerCase()} yet.`}</p>
                   <p className="max-w-xs text-sm text-muted-foreground">Add the first expense and your month will start to take shape.</p>
-                  <button onClick={() => setShowForm(true)} data-testid="button-empty-add" className="mt-1 flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">
+                  <button onClick={() => openAdd()} data-testid="button-empty-add" className="mt-1 flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">
                     <Plus size={15} /> Add expense
                   </button>
                 </div>
               ) : (
-                <div>
-                  {visible.slice(0, 8).map((expense) => (
-                    <div key={expense.id} data-testid={`row-expense-${expense.id}`} className="group flex items-center gap-3 border-b px-4 py-4 last:border-0 md:px-6">
-                      <div className="grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold" style={{ backgroundColor: `${categoryColorMap[expense.category] ?? getCategoryColor(expense.category, 0)}18`, color: categoryColorMap[expense.category] ?? getCategoryColor(expense.category, 0) }}>
-                        {expense.title.slice(0, 1).toUpperCase()}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                         <p className="truncate text-sm font-semibold">{expense.title}</p>
-                         {expense.note && <p className="truncate text-xs text-muted-foreground">{expense.note}</p>}
-                        <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-                          <span>{expense.category}</span><span className="size-1 rounded-full bg-border" /><span>{prettyDate(expense.date)}</span>
-                        </div>
-                      </div>
-                       <span className="shrink-0 whitespace-nowrap font-mono text-sm font-medium">{money(expense.amount)}</span>
-                       <div className="flex shrink-0 gap-1 opacity-100 transition md:opacity-0 md:group-hover:opacity-100">
-                        <button onClick={() => { setEditing(expense); setShowForm(true); }} aria-label={`Edit ${expense.title}`} data-testid={`button-edit-expense-${expense.id}`} className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"><Pencil size={15} /></button>
-                        <button onClick={() => setDeleting(expense.id)} aria-label={`Delete ${expense.title}`} data-testid={`button-delete-expense-${expense.id}`} className="rounded-md p-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"><Trash2 size={15} /></button>
-                      </div>
-                    </div>
-                  ))}
+                <div key={`${selectedMonth}-${filter}`}>
+                  <AnimatePresence initial={false}>
+                    {(showAll ? visible : visible.slice(0, ROWS_SHOWN)).map((expense) => {
+                      const saving = expense.id < 0;
+                      const color = categoryColorMap[expense.category] ?? getCategoryColor(expense.category, 0);
+                      const rowKey = rowKeys.current.get(expense.id) ?? expense.id;
+                      const isNew = rowKey < 0 && !highlighted.current.has(rowKey);
+                      return (
+                        <m.div
+                          key={rowKey}
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: "auto", opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                          className="overflow-hidden border-b last:border-0"
+                        >
+                          <div onAnimationEnd={() => highlighted.current.add(rowKey)} data-testid={`row-expense-${expense.id}`} className={`group flex items-center gap-3 px-4 py-4 transition-colors hover:bg-muted/50 md:px-6 ${isNew ? "row-new" : ""}`}>
+                            <div className="grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold" style={{ backgroundColor: `${color}18`, color }}>
+                              {expense.title.slice(0, 1).toUpperCase()}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-semibold">{expense.title}</p>
+                              {expense.note && <p className="truncate text-xs text-muted-foreground">{expense.note}</p>}
+                              <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+                                <span>{expense.category || "No category"}</span><span className="size-1 rounded-full bg-border" /><span className="whitespace-nowrap">{saving ? "Saving…" : prettyDate(expense.date)}</span>
+                              </div>
+                            </div>
+                            <span className="shrink-0 whitespace-nowrap font-mono text-sm font-medium">{money(expense.amount)}</span>
+                            <div className={`flex shrink-0 gap-1 transition ${saving ? "invisible" : "md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"}`}>
+                              <button onClick={() => openEdit(expense)} aria-label={`Edit ${expense.title}`} data-testid={`button-edit-expense-${expense.id}`} className="rounded-md p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"><Pencil size={15} /></button>
+                              <button onClick={() => setDeleting(expense)} aria-label={`Delete ${expense.title}`} data-testid={`button-delete-expense-${expense.id}`} className="rounded-md p-2 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"><Trash2 size={15} /></button>
+                            </div>
+                          </div>
+                        </m.div>
+                      );
+                    })}
+                  </AnimatePresence>
+                  {visible.length > ROWS_SHOWN && (
+                    <button
+                      onClick={() => setShowAll((shown) => !shown)}
+                      data-testid="button-show-all"
+                      className="h-12 w-full border-t text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                    >
+                      {showAll ? "Show fewer" : `Show all ${visible.length}`}
+                    </button>
+                  )}
                 </div>
               )}
             </div>
-          </section>
+          </m.section>
           <footer className="mt-8 flex items-center justify-between border-t border-border/70 pt-5 text-xs text-muted-foreground">
             <span>Expanse · a calmer view of spending</span><span className="font-mono">{expenses.length} in {monthLabel(selectedMonth)}</span>
           </footer>
         </div>
       </main>
-      {showForm && (
-        <div className="fixed inset-0 z-30 grid items-end bg-primary/20 p-0 backdrop-blur-sm sm:items-center sm:p-5">
-          <div className="w-full rounded-t-2xl border bg-card p-6 shadow-lg sm:mx-auto sm:max-w-md sm:rounded-2xl">
-            <ExpenseForm initial={editing} onDone={done} onCancel={() => { setShowForm(false); setEditing(undefined); }} availableCategories={fetchedCategories.map(c => c.name)} />
+      <button
+        onClick={() => openAdd()}
+        aria-label="Add expense"
+        data-testid="button-fab-add"
+        className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 z-30 flex h-14 items-center rounded-full bg-primary px-4 font-semibold text-primary-foreground shadow-lg transition md:hidden"
+      >
+        <Plus size={24} />
+        <span className={`grid transition-[grid-template-columns,opacity] duration-300 ease-out ${scrollingDown ? "grid-cols-[0fr] opacity-0" : "grid-cols-[1fr] opacity-100"}`}>
+          <span className="overflow-hidden whitespace-nowrap"><span className="pl-2 pr-1.5">Add expense</span></span>
+        </span>
+      </button>
+      <ExpenseSheet
+        open={sheet.open}
+        onOpenChange={(open) => !open && closeSheet()}
+        formKey={sheet.key}
+        initial={sheet.initial}
+        isEditing={!!sheet.editing}
+        categories={pickerCategories}
+        colorOf={(category) => categoryColorMap[category] ?? getCategoryColor(category, 0)}
+        suggestions={suggestions}
+        onSave={(draft) => void save(draft)}
+      />
+      <AlertDialog open={!!deleting} onOpenChange={(open) => !open && !isDeleting && setDeleting(undefined)}>
+        <AlertDialogContent className="w-[calc(100%-2.5rem)] max-w-sm rounded-2xl bg-card">
+          <div className="grid size-11 place-items-center rounded-full bg-destructive/10 text-destructive"><Trash2 size={20} /></div>
+          <div>
+            <AlertDialogTitle className="font-serif text-2xl font-normal">Remove this entry?</AlertDialogTitle>
+            <AlertDialogDescription className="mt-1">This can’t be undone, but your other entries will stay right where they are.</AlertDialogDescription>
           </div>
-        </div>
-      )}
-      {deleting && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-primary/25 p-5 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-2xl border bg-card p-6 shadow-lg">
-            <div className="grid size-11 place-items-center rounded-full bg-destructive/10 text-destructive"><Trash2 size={20} /></div>
-            <h3 className="mt-4 font-serif text-2xl">Remove this entry?</h3>
-            <p className="mt-1 text-sm text-muted-foreground">This can’t be undone, but your other entries will stay right where they are.</p>
-            <div className="mt-6 flex justify-end gap-2">
-              <button onClick={() => setDeleting(undefined)} data-testid="button-cancel-delete" className="rounded-lg border px-4 py-2 text-sm font-semibold hover:bg-muted">Keep it</button>
-              <button disabled={remove.isPending} onClick={() => remove.mutate({ id: deleting }, { onSuccess: () => { setDeleting(undefined); refresh(); } })} data-testid="button-confirm-delete" className="flex items-center gap-2 rounded-lg bg-destructive px-4 py-2 text-sm font-semibold text-destructive-foreground disabled:opacity-60">
-                {remove.isPending && <Loader2 size={14} className="animate-spin" />}Remove
-              </button>
-            </div>
+          <div className="mt-2 flex justify-end gap-2">
+            <AlertDialogCancel disabled={isDeleting} data-testid="button-cancel-delete" className="mt-0 h-11">Keep it</AlertDialogCancel>
+            <button
+              disabled={isDeleting}
+              onClick={async () => {
+                if (!deleting) return;
+                setIsDeleting(true);
+                await removeExpense(deleting);
+                setIsDeleting(false);
+                setDeleting(undefined);
+              }}
+              data-testid="button-confirm-delete"
+              className="flex h-11 items-center gap-2 rounded-md bg-destructive px-4 text-sm font-semibold text-destructive-foreground transition disabled:opacity-60"
+            >
+              {isDeleting && <Loader2 size={14} className="animate-spin" />}Remove
+            </button>
           </div>
-        </div>
-      )}
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+    </MotionConfig>
+    </LazyMotion>
   );
 }
