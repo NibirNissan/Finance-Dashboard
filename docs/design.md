@@ -118,6 +118,10 @@ bg-amber-50 border-b border-amber-200 px-6 py-3 text-sm text-amber-800 text-cent
 - **Entry animation:** `.rise` CSS class — `translateY(8px) → 0, opacity 0 → 1`, 400ms ease-out.
 - **Stagger delays:** `.delay-1` (100ms), `.delay-2` (200ms) for sibling sections.
 - **Progress bars** (category breakdown): `transition-all duration-700` for width changes.
+- **Add expense:** bottom sheet on phones (vaul), dialog from `md` up. New rows open in height and flash the accent once; the month total counts to its new value.
+- **Scroll:** lower sections fade up once when first seen; the phone add button shrinks to its icon while scrolling down.
+- **Press / error:** every button scales to `.96` when pressed; a refused save shakes the missing field.
+- All motion is switched off under `prefers-reduced-motion`.
 - No infinite animations except: landing page slideshow auto-play, announcement badge pulse dot.
 
 ## Landing Page
