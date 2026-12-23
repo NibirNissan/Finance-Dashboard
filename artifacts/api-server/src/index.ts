@@ -1,4 +1,5 @@
 import app from "./app";
+import { startKeepAlive } from "./lib/keepAlive";
 import { logger } from "./lib/logger";
 import { runMigrations } from "./lib/migrate";
 
@@ -24,6 +25,7 @@ runMigrations()
         process.exit(1);
       }
       logger.info({ port }, "Server listening");
+      startKeepAlive();
     });
   })
   .catch((err) => {
