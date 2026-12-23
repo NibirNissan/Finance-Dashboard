@@ -52,6 +52,9 @@ const clerkAppearance = {
     logoPlacement: "inside" as const,
     logoLinkUrl: basePath || "/",
     logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+    // Hides the "Development mode" label only. The app still uses Clerk test keys
+    // until a production instance is set up, which needs a domain we own.
+    unsafe_disableDevelopmentModeWarnings: true,
   },
   variables: {
     colorPrimary: "#1C1917",
