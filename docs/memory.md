@@ -29,7 +29,7 @@
 - [x] PDF export (jsPDF + autotable) with summary + full expense list
 - [x] Edit expense inline (PATCH)
 - [x] Delete expense with confirmation modal
-- [x] Add by voice (Bangla or English): the browser turns speech into text, `POST /api/expenses/from-speech` has Gemini pick out items and prices, and nothing is saved until the person confirms the summary. Without `GEMINI_API_KEY`, or when Gemini fails, `spoken-expenses.ts` reads it with built-in rules
+- [x] Add by voice (Bangla or English): the recording goes to `POST /api/expenses/from-speech`, where Gemini listens to it and picks out items and prices (a second model steps in when the first is out of quota), and nothing is saved until the person confirms the summary. Without `GEMINI_API_KEY`, or when Gemini fails, `spoken-expenses.ts` reads typed text or the browser's own speech recognition with built-in rules
 
 ### Dashboard
 - [x] Greeting with user's first name

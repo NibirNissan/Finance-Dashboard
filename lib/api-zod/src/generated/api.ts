@@ -79,6 +79,8 @@ export const CreateExpenseResponse = zod.object({
  */
 export const readSpokenExpensesBodyTextMax = 2000;
 
+export const readSpokenExpensesBodyAudioDataMax = 5500000;
+
 export const readSpokenExpensesBodyCategoriesItemMax = 120;
 
 export const readSpokenExpensesBodyCategoriesMax = 60;
@@ -87,12 +89,17 @@ export const readSpokenExpensesBodyTodayRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{
 
 
 export const ReadSpokenExpensesBody = zod.object({
-  "text": zod.string().min(1).max(readSpokenExpensesBodyTextMax),
+  "text": zod.string().max(readSpokenExpensesBodyTextMax).optional(),
+  "audio": zod.object({
+  "type": zod.enum(['audio/webm', 'audio/m4a', 'audio/ogg']),
+  "data": zod.string().min(1).max(readSpokenExpensesBodyAudioDataMax).describe('The recording as base64')
+}).optional(),
   "categories": zod.array(zod.string().max(readSpokenExpensesBodyCategoriesItemMax)).max(readSpokenExpensesBodyCategoriesMax).describe('The categories the person can pick from'),
   "today": zod.string().regex(readSpokenExpensesBodyTodayRegExp).describe('Calendar day where the person is, as YYYY-MM-DD')
-})
+}).describe('A recording, text, or both when the recording adds to the text')
 
 export const ReadSpokenExpensesResponse = zod.object({
+  "heard": zod.string().describe('The words in the recording, empty when none were sent or heard'),
   "items": zod.array(zod.object({
   "title": zod.string(),
   "amount": zod.number().nullable().describe('Null when no price was said'),

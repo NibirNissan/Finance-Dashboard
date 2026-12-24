@@ -4,6 +4,8 @@ import { readSpokenExpenses } from "@workspace/api-client-react";
 import type { SpokenExpense } from "@workspace/api-client-react";
 import { ArrowLeft, Loader2, Mic, Square, Trash2 } from "lucide-react";
 import { AppSheet } from "@/components/app-sheet";
+import { canRecord, useRecorder } from "@/hooks/use-recorder";
+import type { Recording } from "@/hooks/use-recorder";
 import { useSpeech } from "@/hooks/use-speech";
 import type { SpeechProblem } from "@/hooks/use-speech";
 import { TITLE_MAX, cleanAmount, draftErrors, draftFrom, localDay } from "@/lib/expense-draft";
@@ -12,12 +14,14 @@ import { money } from "@/lib/expense-format";
 import { readWithoutAi } from "@/lib/spoken-expenses";
 
 const TEXT_MAX = 2000;
-const READ_TIMEOUT_MS = 20_000;
+const READ_TIMEOUT_MS = 50_000;
 const LANG_KEY = "voice-language";
 const LANGUAGES = [
   { code: "bn-BD", label: "বাংলা", example: "বাজার ৫০০ টাকা, রিকশা ৬০ টাকা, চা ২০ টাকা" },
   { code: "en-US", label: "English", example: "Groceries 500 taka, rickshaw 60, tea 20" },
 ];
+
+const NOT_HEARD = "Nothing was heard. Hold the phone closer and try again.";
 
 const PROBLEM_TEXT: Record<SpeechProblem, string> = {
   blocked: "The microphone is blocked. Allow it for this site in your browser settings, or type in the box.",
@@ -37,6 +41,8 @@ interface VoiceSheetProps {
   /** Entries that failed to save, to go straight back to checking them. */
   unsaved?: ExpenseDraft[];
   categories: string[];
+  /** The category this person last gave the same thing, if any. */
+  usualCategory: (title: string) => string | undefined;
   onSave: (drafts: ExpenseDraft[]) => void;
 }
 
@@ -61,7 +67,7 @@ interface Row {
 
 const toRows = (drafts: ExpenseDraft[]): Row[] => drafts.map((draft, key) => ({ key, draft }));
 
-function VoiceForm({ text, onTextChange, unsaved, categories, onSave }: VoiceSheetProps) {
+function VoiceForm({ open, text, onTextChange, unsaved, categories, usualCategory, onSave }: VoiceSheetProps) {
   const [rows, setRows] = useState<Row[] | null>(() => (unsaved ? toRows(unsaved) : null));
   const [withoutAi, setWithoutAi] = useState(false);
 
@@ -69,7 +75,7 @@ function VoiceForm({ text, onTextChange, unsaved, categories, onSave }: VoiceShe
     ...draftFrom(),
     title: item.title,
     amount: item.amount === null ? "" : cleanAmount(String(item.amount)),
-    category: item.category || (categories.find((name) => name.toLowerCase() === "other") ?? ""),
+    category: usualCategory(item.title) || item.category || (categories.find((name) => name.toLowerCase() === "other") ?? ""),
     date: item.day,
   });
 
@@ -78,6 +84,7 @@ function VoiceForm({ text, onTextChange, unsaved, categories, onSave }: VoiceShe
       <CheckStep
         rows={rows}
         onRowsChange={setRows}
+        said={text}
         withoutAi={withoutAi}
         categories={categories}
         onBack={() => setRows(null)}
@@ -87,6 +94,7 @@ function VoiceForm({ text, onTextChange, unsaved, categories, onSave }: VoiceShe
   }
   return (
     <SayStep
+      open={open}
       text={text}
       onTextChange={onTextChange}
       categories={categories}
@@ -100,12 +108,14 @@ function VoiceForm({ text, onTextChange, unsaved, categories, onSave }: VoiceShe
 }
 
 function SayStep({
+  open,
   text,
   onTextChange,
   categories,
   autoStart,
   onRead,
 }: {
+  open: boolean;
   text: string;
   onTextChange: (text: string) => void;
   categories: string[];
@@ -116,14 +126,31 @@ function SayStep({
     const saved = localStorage.getItem(LANG_KEY);
     return LANGUAGES.find(({ code }) => code === saved) ?? LANGUAGES[0];
   });
+  // Normally the AI listens to a recording. The browser's own listening is the
+  // spare, for when recording isn't possible or the AI can't be reached.
+  const [browserListens, setBrowserListens] = useState(() => !canRecord());
   const [reading, setReading] = useState(false);
-  const [foundNothing, setFoundNothing] = useState(false);
-  const { listening, problem, start, stop } = useSpeech((said) => onTextChange(said.slice(0, TEXT_MAX)));
+  const [notice, setNotice] = useState<string>();
+  /** A recording the AI couldn't be reached for. */
+  const [unread, setUnread] = useState<Recording | null>(null);
   const mounted = useRef(true);
+  const ring = useRef<HTMLSpanElement>(null);
+
+  const speech = useSpeech((said) => onTextChange(said.slice(0, TEXT_MAX)));
+  const recorder = useRecorder(ring, () => void finishRecording());
+  const listening = recorder.recording || speech.listening;
+  const problem = browserListens ? speech.problem : recorder.problem;
+
+  const listen = (code = lang.code) => {
+    setNotice(undefined);
+    setUnread(null);
+    if (browserListens) speech.start(code, text);
+    else void recorder.start();
+  };
 
   useEffect(() => {
     mounted.current = true;
-    if (autoStart) start(lang.code, "");
+    if (autoStart) listen();
     return () => {
       mounted.current = false;
     };
@@ -131,72 +158,106 @@ function SayStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const listen = (code = lang.code) => {
-    setFoundNothing(false);
-    start(code, text);
-  };
+  // The sheet stays mounted while it slides away; the microphone shouldn't wait
+  useEffect(() => {
+    if (open) return;
+    recorder.cancel();
+    speech.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
-  const read = async (event: FormEvent) => {
-    event.preventDefault();
+  const read = async (audio: Recording | null) => {
     const said = text.trim();
-    if (!said) return;
-    stop();
-    setFoundNothing(false);
+    if (!said && !audio) return;
+    setNotice(undefined);
     setReading(true);
     const today = localDay();
     let items: SpokenExpense[];
+    let heard = "";
     let usedAi = true;
     try {
-      ({ items } = await readSpokenExpenses(
-        { text: said, categories, today },
+      ({ items, heard } = await readSpokenExpenses(
+        { text: said, audio: audio ?? undefined, categories, today },
         { signal: AbortSignal.timeout(READ_TIMEOUT_MS) },
       ));
     } catch {
+      if (!mounted.current) return;
+      if (audio) {
+        setReading(false);
+        setUnread(audio);
+        setBrowserListens(true);
+        setNotice("The AI couldn’t be reached. Your recording is kept, so you can try again.");
+        return;
+      }
       usedAi = false;
       items = readWithoutAi(said, categories, today);
     }
     if (!mounted.current) return;
     setReading(false);
-    if (items.length === 0) setFoundNothing(true);
-    else onRead(items, usedAi);
+    setUnread(null);
+    if (heard) onTextChange(`${said} ${heard}`.trim().slice(0, TEXT_MAX));
+    if (items.length > 0) onRead(items, usedAi);
+    else if (audio && !heard) setNotice(NOT_HEARD);
+    else setNotice("No spending found in that. Say what you bought and what it cost.");
   };
 
-  const message = problem
-    ? PROBLEM_TEXT[problem]
-    : foundNothing
-      ? "No spending found in that. Say what you bought and what it cost."
-      : undefined;
+  const finishRecording = async () => {
+    setReading(true);
+    const audio = await recorder.finish().catch(() => null);
+    if (!mounted.current) return;
+    if (audio) return read(audio);
+    setReading(false);
+    setNotice(NOT_HEARD);
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (reading) return;
+    if (recorder.recording) return void finishRecording();
+    speech.stop();
+    void read(unread);
+  };
+
+  const message = problem ? PROBLEM_TEXT[problem] : notice;
+  const clock = `${Math.floor(recorder.seconds / 60)}:${String(recorder.seconds % 60).padStart(2, "0")}`;
 
   return (
-    <form onSubmit={(event) => void read(event)} className="flex min-h-0 flex-1 flex-col">
+    <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
       <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto overscroll-contain px-5 pb-4 pt-2">
-        <div role="group" aria-label="Language" className="flex justify-center gap-2">
-          {LANGUAGES.map((option) => (
-            <button
-              key={option.code}
-              type="button"
-              disabled={reading}
-              aria-pressed={option.code === lang.code}
-              onClick={() => {
-                localStorage.setItem(LANG_KEY, option.code);
-                setLang(option);
-                if (listening) listen(option.code);
-              }}
-              data-testid={`button-voice-${option.code}`}
-              className={`h-11 rounded-full border px-4 text-sm font-medium transition duration-200 ${option.code === lang.code ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted"}`}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        {browserListens && (
+          <div role="group" aria-label="Language" className="flex justify-center gap-2">
+            {LANGUAGES.map((option) => (
+              <button
+                key={option.code}
+                type="button"
+                disabled={reading}
+                aria-pressed={option.code === lang.code}
+                onClick={() => {
+                  localStorage.setItem(LANG_KEY, option.code);
+                  setLang(option);
+                  if (listening) listen(option.code);
+                }}
+                data-testid={`button-voice-${option.code}`}
+                className={`h-11 rounded-full border px-4 text-sm font-medium transition duration-200 ${option.code === lang.code ? "border-primary bg-primary text-primary-foreground" : "bg-background hover:bg-muted"}`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        )}
 
-        <div className="grid justify-items-center gap-3">
-          <div className="relative grid size-24 place-items-center">
-            {listening && <span aria-hidden className="voice-ring absolute inset-0 rounded-full bg-accent/60" />}
+        <div className="grid justify-items-center gap-3 text-center">
+          <div className="relative grid size-28 place-items-center">
+            {recorder.recording && <span ref={ring} aria-hidden className="absolute inset-0 rounded-full bg-accent/40" />}
+            {speech.listening && <span aria-hidden className="voice-ring absolute inset-0 rounded-full bg-accent/60" />}
             <button
               type="button"
               disabled={reading}
-              onClick={() => (listening ? stop() : listen())}
+              onClick={() => {
+                if (recorder.recording) void finishRecording();
+                else if (speech.listening) speech.stop();
+                else listen();
+              }}
               aria-label={listening ? "Stop listening" : "Start listening"}
               data-testid="button-voice-mic"
               className={`relative grid size-20 place-items-center rounded-full shadow-lg transition-colors duration-200 disabled:opacity-60 ${listening ? "bg-accent text-accent-foreground" : "bg-primary text-primary-foreground"}`}
@@ -204,32 +265,40 @@ function SayStep({
               {listening ? <Square size={26} fill="currentColor" /> : <Mic size={30} />}
             </button>
           </div>
-          <p role="status" className="text-sm font-medium">
-            {listening ? "Listening. Tap to stop." : text ? "Tap to add more" : "Tap and say what you bought"}
-          </p>
+          <div>
+            <p role="status" className="text-sm font-medium">
+              {listening ? "Listening. Tap when you’re done." : text ? "Tap to add more" : "Tap and say what you bought"}
+            </p>
+            <p className="mt-1 min-h-5 text-sm text-muted-foreground">
+              {recorder.recording ? <span className="font-mono">{clock}</span> : !text && "Bangla, English or both, in your own words"}
+            </p>
+          </div>
         </div>
 
-        <label className="grid gap-2 text-sm text-muted-foreground">
-          What you said
-          <textarea
-            value={text}
-            onChange={(event) => {
-              stop();
-              onTextChange(event.target.value);
-            }}
-            readOnly={reading}
-            maxLength={TEXT_MAX}
-            rows={4}
-            placeholder={`e.g. ${lang.example}`}
-            data-testid="input-voice-text"
-            className="resize-none rounded-xl border bg-background px-3.5 py-2.5 text-base text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
-          />
-        </label>
-        {text && !reading && (
+        {/* While recording there is nothing to edit yet */}
+        {!recorder.recording && (
+          <label className="grid gap-2 text-sm text-muted-foreground">
+            {text ? "What you said" : "Or type it"}
+            <textarea
+              value={text}
+              onChange={(event) => {
+                speech.stop();
+                onTextChange(event.target.value);
+              }}
+              readOnly={reading}
+              maxLength={TEXT_MAX}
+              rows={3}
+              placeholder={`e.g. ${lang.example}`}
+              data-testid="input-voice-text"
+              className="resize-none rounded-xl border bg-background px-3.5 py-2.5 text-base text-foreground outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15"
+            />
+          </label>
+        )}
+        {text && !reading && !recorder.recording && (
           <button
             type="button"
             onClick={() => {
-              stop();
+              speech.stop();
               onTextChange("");
             }}
             data-testid="button-voice-clear"
@@ -247,15 +316,15 @@ function SayStep({
 
       <div className="grid shrink-0 gap-2 border-t bg-card px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:rounded-b-2xl">
         <button
-          disabled={reading || !text.trim()}
+          disabled={reading || (!recorder.recording && !unread && !text.trim())}
           data-testid="button-voice-read"
           className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary font-semibold text-primary-foreground transition hover:brightness-110 disabled:opacity-50"
         >
           {reading && <Loader2 size={16} className="animate-spin" />}
-          {reading ? "Working out the prices…" : "Show summary"}
+          {reading ? "Working out the prices…" : unread ? "Try again" : "Show summary"}
         </button>
         <p className="text-center text-xs text-muted-foreground">
-          Your browser and Google AI process what you say. Leave out anything private.
+          Google AI processes what you say. Leave out anything private.
         </p>
       </div>
     </form>
@@ -268,6 +337,7 @@ const field =
 function CheckStep({
   rows,
   onRowsChange,
+  said,
   withoutAi,
   categories,
   onBack,
@@ -275,6 +345,7 @@ function CheckStep({
 }: {
   rows: Row[];
   onRowsChange: (rows: Row[]) => void;
+  said: string;
   withoutAi: boolean;
   categories: string[];
   onBack: () => void;
@@ -303,6 +374,12 @@ function CheckStep({
             ? "The AI couldn’t be reached, so this is a simple reading. Check each price."
             : "Check this summary. Nothing is saved until you add it."}
         </p>
+        {said && (
+          <p data-testid="text-voice-said" className="line-clamp-3 rounded-xl bg-muted px-3 py-2 text-sm">
+            <span className="text-muted-foreground">You said: </span>
+            {said}
+          </p>
+        )}
         <ul className="grid gap-3">
           {rows.map(({ key, draft }, index) => {
             const errors = attempts > 0 ? draftErrors(draft) : {};

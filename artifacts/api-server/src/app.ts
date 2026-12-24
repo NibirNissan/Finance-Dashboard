@@ -39,6 +39,8 @@ app.use(
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 
 app.use(cors({ credentials: true, origin: true }));
+// Recordings are bigger than the default limit; two minutes of speech fits
+app.use("/api/expenses/from-speech", express.json({ limit: "6mb" }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

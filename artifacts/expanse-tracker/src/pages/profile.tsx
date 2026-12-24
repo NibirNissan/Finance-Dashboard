@@ -64,7 +64,7 @@ export default function Profile() {
   return (
     <>
       <PageHeader eyebrow="Your account" title="Profile" showAdd={false} />
-      <div className="max-w-lg mx-auto px-5 py-8 md:py-12 space-y-8">
+      <div className="max-w-lg mx-auto px-4 sm:px-5 py-8 md:py-12 space-y-8">
         {/* Avatar */}
         <div className="flex items-center gap-5">
           <div className="w-16 h-16 rounded-2xl bg-primary flex items-center justify-center text-primary-foreground text-xl font-bold">

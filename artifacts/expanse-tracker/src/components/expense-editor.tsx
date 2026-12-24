@@ -125,6 +125,15 @@ export function ExpenseEditorProvider({
     () => suggestionsFrom(list.data ?? [], categories),
     [list.data, categories],
   );
+  // The newest entry for each name decides; the list comes newest first
+  const usualCategories = useMemo(() => {
+    const usual = new Map<string, string>();
+    for (const { title, category } of list.data ?? []) {
+      const name = title.trim().toLowerCase();
+      if (!usual.has(name) && categories.includes(category)) usual.set(name, category);
+    }
+    return usual;
+  }, [list.data, categories]);
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: getListExpensesQueryKey() });
     void queryClient.invalidateQueries({ queryKey: getGetMonthlySummaryQueryKey() });
@@ -354,6 +363,7 @@ export function ExpenseEditorProvider({
         onTextChange={setSpokenText}
         unsaved={voice.unsaved}
         categories={categories}
+        usualCategory={(title) => usualCategories.get(title.trim().toLowerCase())}
         onSave={(drafts) => void saveMany(drafts)}
       />
       <AlertDialog open={!!deleting} onOpenChange={(open) => !open && !isDeleting && setDeleting(undefined)}>

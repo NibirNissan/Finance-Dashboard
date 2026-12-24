@@ -90,6 +90,10 @@ router.post("/expenses/from-speech", requireAuth, async (req, res): Promise<void
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  if (!parsed.data.audio && !parsed.data.text?.trim()) {
+    res.status(400).json({ error: "Send a recording or text" });
+    return;
+  }
   if (!isSpeechAiConfigured()) {
     res.status(503).json({ error: "No AI service is set up" });
     return;
@@ -100,10 +104,12 @@ router.post("/expenses/from-speech", requireAuth, async (req, res): Promise<void
   }
 
   try {
-    const items = await extractSpokenExpenses(parsed.data);
-    res.json(ReadSpokenExpensesResponse.parse({ items }));
-  } catch (err) {
-    req.log.error({ err }, "Reading spoken expenses failed");
+    const reading = await extractSpokenExpenses(parsed.data, (err) =>
+      req.log.warn({ err }, "A model could not read spoken expenses"),
+    );
+    res.json(ReadSpokenExpensesResponse.parse(reading));
+  } catch {
+    // Each model's failure is already logged
     res.status(502).json({ error: "The AI service failed" });
   }
 });

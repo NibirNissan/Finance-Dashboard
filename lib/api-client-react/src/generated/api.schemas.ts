@@ -58,12 +58,32 @@ export interface ExpenseInput {
   note?: string | null;
 }
 
-export interface SpokenExpensesInput {
+export type SpokenExpensesInputAudioType = typeof SpokenExpensesInputAudioType[keyof typeof SpokenExpensesInputAudioType];
+
+
+export const SpokenExpensesInputAudioType = {
+  'audio/webm': 'audio/webm',
+  'audio/m4a': 'audio/m4a',
+  'audio/ogg': 'audio/ogg',
+} as const;
+
+export type SpokenExpensesInputAudio = {
+  type: SpokenExpensesInputAudioType;
   /**
+     * The recording as base64
      * @minLength 1
-     * @maxLength 2000
+     * @maxLength 5500000
      */
-  text: string;
+  data: string;
+};
+
+/**
+ * A recording, text, or both when the recording adds to the text
+ */
+export interface SpokenExpensesInput {
+  /** @maxLength 2000 */
+  text?: string;
+  audio?: SpokenExpensesInputAudio;
   /**
      * The categories the person can pick from
      * @maxItems 60
@@ -91,6 +111,8 @@ export interface SpokenExpense {
 }
 
 export interface SpokenExpenses {
+  /** The words in the recording, empty when none were sent or heard */
+  heard: string;
   items: SpokenExpense[];
 }
 

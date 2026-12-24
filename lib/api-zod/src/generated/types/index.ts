@@ -19,3 +19,5 @@ export * from './monthlySummary';
 export * from './spokenExpense';
 export * from './spokenExpenses';
 export * from './spokenExpensesInput';
+export * from './spokenExpensesInputAudio';
+export * from './spokenExpensesInputAudioType';

@@ -17,7 +17,7 @@ export default function Insights() {
   return (
     <>
       <PageHeader eyebrow="Where it goes" title="Insights">
-        <div className="mt-5 flex w-fit items-center gap-1 rounded-xl border bg-card p-1 shadow-sm sm:mt-6">
+        <div className="mt-5 flex items-center justify-between gap-1 rounded-xl border bg-card p-1 shadow-sm sm:mt-6 sm:w-fit">
           <button onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month" className={step}><ArrowLeft size={15} /></button>
           <span className="min-w-[140px] text-center font-mono text-xs font-medium">{monthLabel(month)}</span>
           <button onClick={() => setMonth(shiftMonth(month, 1))} disabled={month >= thisMonth()} aria-label="Next month" className={step}><ArrowRight size={15} /></button>
