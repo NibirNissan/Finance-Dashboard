@@ -58,6 +58,42 @@ export interface ExpenseInput {
   note?: string | null;
 }
 
+export interface SpokenExpensesInput {
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  text: string;
+  /**
+     * The categories the person can pick from
+     * @maxItems 60
+     * @items.maxLength 120
+     */
+  categories: string[];
+  /**
+     * Calendar day where the person is, as YYYY-MM-DD
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  today: string;
+}
+
+export interface SpokenExpense {
+  title: string;
+  /**
+     * Null when no price was said
+     * @nullable
+     */
+  amount: number | null;
+  /** One of the given categories, or empty when none fits */
+  category: string;
+  /** Calendar day of the expense, as YYYY-MM-DD */
+  day: string;
+}
+
+export interface SpokenExpenses {
+  items: SpokenExpense[];
+}
+
 export interface CategoryTotal {
   category: string;
   total: number;
@@ -68,6 +104,8 @@ export interface MonthlySummary {
   month: string;
   total: number;
   transactionCount: number;
+  recurringTotal: number;
+  oneTimeTotal: number;
   byCategory: CategoryTotal[];
 }
 

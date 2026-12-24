@@ -14,6 +14,7 @@ import {
 import type { Expense } from "@workspace/api-client-react";
 import { Loader2, Trash2 } from "lucide-react";
 import { ExpenseSheet } from "@/components/expense-sheet";
+import { VoiceSheet } from "@/components/voice-sheet";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -46,6 +47,7 @@ interface ExpenseEditor {
   allCategories: string[];
   colorOf: (category: string) => string;
   openAdd: (draft?: ExpenseDraft) => void;
+  openVoice: () => void;
   openEdit: (expense: Expense) => void;
   askDelete: (expense: Expense) => void;
   refresh: () => void;
@@ -84,6 +86,11 @@ export function ExpenseEditorProvider({
     initial: ExpenseDraft;
     editing?: Expense;
   }>(() => ({ open: false, key: 0, initial: draftFrom() }));
+  const [voice, setVoice] = useState<{ open: boolean; key: number; unsaved?: ExpenseDraft[] }>({
+    open: false,
+    key: 0,
+  });
+  const [spokenText, setSpokenText] = useState("");
   const [deleting, setDeleting] = useState<Expense>();
   const [isDeleting, setIsDeleting] = useState(false);
   const [landed, setLanded] = useState<Landed | null>(null);
@@ -146,6 +153,9 @@ export function ExpenseEditorProvider({
   const openEdit = (expense: Expense, draft: ExpenseDraft = draftFrom(expense)) =>
     setSheet((before) => ({ open: true, key: before.key + 1, initial: draft, editing: expense }));
   const closeSheet = () => setSheet((before) => ({ ...before, open: false }));
+
+  const openVoice = (unsaved?: ExpenseDraft[]) =>
+    setVoice((before) => ({ open: true, key: before.key + 1, unsaved }));
 
   const removeExpense = async (expense: Expense): Promise<boolean> => {
     savesInFlight.current += 1;
@@ -227,6 +237,70 @@ export function ExpenseEditorProvider({
     }
   };
 
+  /** Saves a checked voice summary. Each entry stands alone, so one failing keeps the rest. */
+  const saveMany = async (drafts: ExpenseDraft[]) => {
+    const entries = drafts.map((draft) => {
+      const input = draftToInput(draft);
+      const optimistic: Expense = {
+        id: nextTempId.current--,
+        createdAt: new Date().toISOString(),
+        ...input,
+        type: draft.type,
+      };
+      return { draft, input, optimistic };
+    });
+    setVoice((before) => ({ ...before, open: false }));
+    setSpokenText("");
+    setLanded({ month: entries[0].input.date.slice(0, 7), category: entries[0].input.category });
+
+    savesInFlight.current += 1;
+    await queryClient.cancelQueries({ queryKey: getListExpensesQueryKey() });
+    setExpenses((before) => [...entries.map((entry) => entry.optimistic), ...before]);
+    const saved: Expense[] = [];
+    const failed: ExpenseDraft[] = [];
+    await Promise.all(
+      entries.map(async ({ draft, input, optimistic }) => {
+        try {
+          const expense = await createExpense(input);
+          rowKeys.current.set(expense.id, optimistic.id);
+          setExpenses((before) => before.map((item) => (item.id === optimistic.id ? expense : item)));
+          saved.push(expense);
+        } catch {
+          setExpenses((before) => before.filter((item) => item.id !== optimistic.id));
+          failed.push(draft);
+        }
+      }),
+    );
+    settle();
+
+    if (failed.length > 0) {
+      toast({
+        variant: "destructive",
+        duration: 20_000,
+        title: `Couldn’t save ${failed.length} of ${entries.length}`,
+        description: "Check your connection. The unsaved ones are kept.",
+        action: (
+          <ToastAction altText="Go back to the unsaved expenses and try again" onClick={() => openVoice(failed)}>
+            Try again
+          </ToastAction>
+        ),
+      });
+      return;
+    }
+    toast({
+      title: `Added ${money(saved.reduce((sum, expense) => sum + expense.amount, 0))}`,
+      description: saved.length === 1 ? saved[0].title : `${saved.length} expenses`,
+      action: (
+        <ToastAction
+          altText="Undo adding these expenses"
+          onClick={() => saved.forEach((expense) => void removeExpense(expense))}
+        >
+          Undo
+        </ToastAction>
+      ),
+    });
+  };
+
   // Press N anywhere on the page to add an expense
   useEffect(() => {
     if (!shortcut) return;
@@ -251,6 +325,7 @@ export function ExpenseEditorProvider({
         allCategories,
         colorOf,
         openAdd: (draft) => openAdd(draft),
+        openVoice: () => openVoice(),
         openEdit: (expense) => openEdit(expense),
         askDelete: setDeleting,
         refresh,
@@ -270,6 +345,16 @@ export function ExpenseEditorProvider({
         colorOf={colorOf}
         suggestions={suggestions}
         onSave={(draft) => void save(draft)}
+      />
+      <VoiceSheet
+        open={voice.open}
+        onOpenChange={(open) => !open && setVoice((before) => ({ ...before, open: false }))}
+        formKey={voice.key}
+        text={spokenText}
+        onTextChange={setSpokenText}
+        unsaved={voice.unsaved}
+        categories={categories}
+        onSave={(drafts) => void saveMany(drafts)}
       />
       <AlertDialog open={!!deleting} onOpenChange={(open) => !open && !isDeleting && setDeleting(undefined)}>
         <AlertDialogContent className="w-[calc(100%-2.5rem)] max-w-sm rounded-2xl bg-card">

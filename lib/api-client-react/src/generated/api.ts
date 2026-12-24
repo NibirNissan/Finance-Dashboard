@@ -26,7 +26,9 @@ import type {
   GetExpenseHistoryParams,
   GetMonthlySummaryParams,
   HealthStatus,
-  MonthlySummary
+  MonthlySummary,
+  SpokenExpenses,
+  SpokenExpensesInput
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -280,6 +282,77 @@ export const useCreateExpense = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getCreateExpenseMutationOptions(options));
+    }
+
+export const getReadSpokenExpensesUrl = () => {
+
+
+
+
+  return `/api/expenses/from-speech`
+}
+
+/**
+ * @summary Work out expenses from what someone said, without saving them
+ */
+export const readSpokenExpenses = async (spokenExpensesInput: SpokenExpensesInput, options?: Parameters<typeof customFetch>[1]): Promise<SpokenExpenses> => {
+
+  return customFetch<SpokenExpenses>(getReadSpokenExpensesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(spokenExpensesInput)
+  }
+);}
+
+
+
+
+
+export const getReadSpokenExpensesMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readSpokenExpenses>>, TError,{data: BodyType<SpokenExpensesInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof readSpokenExpenses>>, TError,{data: BodyType<SpokenExpensesInput>}, TContext> => {
+
+const mutationKey = ['readSpokenExpenses'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof readSpokenExpenses>>, {data: BodyType<SpokenExpensesInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  readSpokenExpenses(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReadSpokenExpensesMutationResult = NonNullable<Awaited<ReturnType<typeof readSpokenExpenses>>>
+    export type ReadSpokenExpensesMutationBody = BodyType<SpokenExpensesInput>
+    export type ReadSpokenExpensesMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Work out expenses from what someone said, without saving them
+ */
+export const useReadSpokenExpenses = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof readSpokenExpenses>>, TError,{data: BodyType<SpokenExpensesInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof readSpokenExpenses>>,
+        TError,
+        {data: BodyType<SpokenExpensesInput>},
+        TContext
+      > => {
+      return useMutation(getReadSpokenExpensesMutationOptions(options));
     }
 
 export const getUpdateExpenseUrl = (id: number,) => {

@@ -18,6 +18,10 @@ services:
         sync: false
       - key: CLERK_PUBLISHABLE_KEY
         sync: false
+      # Optional: reads spoken expenses with Google Gemini. Without it, voice
+      # entry falls back to simple built-in rules.
+      - key: GEMINI_API_KEY
+        sync: false
       # Read by Vite at build time; must be set before the build runs.
       - key: VITE_CLERK_PUBLISHABLE_KEY
         sync: false
