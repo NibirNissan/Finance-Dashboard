@@ -3,8 +3,14 @@ import type { RefObject } from "react";
 import { createLiveCaptions } from "@workspace/api-client-react";
 import type { SpeechProblem } from "@/hooks/use-speech";
 import { startCaptions } from "@/lib/live-captions";
+import type { Captions } from "@/lib/live-captions";
 
 export type Recording = { type: "audio/webm" | "audio/m4a" | "audio/ogg"; data: string };
+/** `caption` is all that was said, when the live captions got through it. */
+export interface Spoken {
+  audio: Recording;
+  caption?: string;
+}
 
 const FORMATS = [
   { mime: "audio/webm;codecs=opus", type: "audio/webm" },
@@ -38,7 +44,7 @@ interface Session {
   audio?: AudioContext;
   timer?: ReturnType<typeof setInterval>;
   frame?: number;
-  stopCaptions?: () => void;
+  captions?: Captions;
   chunks: Blob[];
   peak: number;
 }
@@ -59,7 +65,7 @@ export function useRecorder(ringRef: RefObject<HTMLElement | null>, onFull: () =
   /** Turns the microphone off. */
   const release = (session: Session) => {
     clearInterval(session.timer);
-    session.stopCaptions?.();
+    session.captions?.stop();
     if (session.frame) cancelAnimationFrame(session.frame);
     session.stream?.getTracks().forEach((track) => track.stop());
     void session.audio?.close().catch(() => {});
@@ -87,7 +93,7 @@ export function useRecorder(ringRef: RefObject<HTMLElement | null>, onFull: () =
       session.frame = requestAnimationFrame(measure);
     };
     measure();
-    session.stopCaptions = startCaptions({
+    session.captions = startCaptions({
       audio,
       source,
       getPass: (signal) => createLiveCaptions({ signal }),
@@ -135,7 +141,7 @@ export function useRecorder(ringRef: RefObject<HTMLElement | null>, onFull: () =
     try {
       watchLevel(session, session.stream);
     } catch {
-      /* The level and captions are only feedback: recording works without them. */
+      /* The level and captions are extras: recording works without them. */
     }
     setRecording(true);
     const startedAt = Date.now();
@@ -150,7 +156,7 @@ export function useRecorder(ringRef: RefObject<HTMLElement | null>, onFull: () =
   };
 
   /** Ends the recording. Null when nobody spoke. */
-  const finish = async (): Promise<Recording | null> => {
+  const finish = async (): Promise<Spoken | null> => {
     const session = active.current;
     const recorder = session?.recorder;
     if (!session || !recorder) return null;
@@ -163,11 +169,13 @@ export function useRecorder(ringRef: RefObject<HTMLElement | null>, onFull: () =
     }
     // A model asked to write down silence may invent words, so don't ask
     const silent = session.audio?.state === "running" && session.peak < SILENCE;
+    session.stream?.getTracks().forEach((track) => track.stop());
+    const caption = silent ? undefined : await session.captions?.finish();
     release(session);
     if (silent) return null;
     const type = FORMATS.find(({ mime }) => mime === recorder.mimeType)?.type ?? pickFormat()!.type;
     const data = await toBase64(new Blob(session.chunks, { type }));
-    return data ? { type, data } : null;
+    return data ? { audio: { type, data }, caption } : null;
   };
 
   useEffect(

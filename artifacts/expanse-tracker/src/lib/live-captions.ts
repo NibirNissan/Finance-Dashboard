@@ -3,6 +3,10 @@ const SOCKET_URL =
 const RATE = 16_000;
 /** Sound kept while connecting, so the first words are captioned too. */
 const MAX_WAITING_CHUNKS = 100;
+/** How long the last words may take to arrive once the person stops. */
+const LAST_WORDS_MS = 3_000;
+/** The same, when every sentence so far is already finished. */
+const NOTHING_PENDING_MS = 1_200;
 
 /** Runs on the audio thread and hands over about a tenth of a second at a time. */
 const WORKLET = `
@@ -51,7 +55,7 @@ export interface CaptionMessage {
 export function captionReader() {
   let finished = "";
   let current = "";
-  return ({ serverContent }: CaptionMessage): string => {
+  const read = ({ serverContent }: CaptionMessage): string => {
     if (serverContent?.interimInputTranscription) current = serverContent.interimInputTranscription.text ?? "";
     if (serverContent?.inputTranscription?.text) {
       finished = `${finished} ${serverContent.inputTranscription.text.trim()}`.trim();
@@ -59,6 +63,14 @@ export function captionReader() {
     }
     return `${finished} ${current.trim()}`.trim();
   };
+  /** Whether a sentence is still being worked out. */
+  return { read, isPending: () => current !== "" };
+}
+
+export interface Captions {
+  stop: () => void;
+  /** Waits for the last words, then stops. Undefined when the captions failed on the way. */
+  finish: () => Promise<string | undefined>;
 }
 
 const toBase64 = (pcm: Int16Array) => {
@@ -78,23 +90,29 @@ interface CaptionOptions {
 }
 
 /**
- * Writes down what the microphone hears while the person speaks. Only feedback: the
- * recording carries on if it fails. Returns a function that stops it.
+ * Writes down what the microphone hears while the person speaks. The recording
+ * carries on if it fails.
  */
-export function startCaptions({ audio, source, getPass, onText, onFail }: CaptionOptions): () => void {
+export function startCaptions({ audio, source, getPass, onText, onFail }: CaptionOptions): Captions {
   const abort = new AbortController();
   let socket: WebSocket | undefined;
   let tap: AudioWorkletNode | undefined;
   let ready = false;
   let waiting: string[] = [];
+  let text = "";
+  let onSentence: (() => void) | undefined;
+  const reader = captionReader();
 
+  const dropTap = () => {
+    if (!tap) return;
+    tap.port.onmessage = null;
+    source.disconnect(tap);
+    tap = undefined;
+  };
   const stop = () => {
     abort.abort();
-    if (tap) {
-      tap.port.onmessage = null;
-      source.disconnect(tap);
-      tap = undefined;
-    }
+    dropTap();
+    onSentence?.();
     socket?.close();
     waiting = [];
   };
@@ -127,7 +145,6 @@ export function startCaptions({ audio, source, getPass, onText, onFail }: Captio
   const connect = async () => {
     const { token, model } = await getPass(abort.signal);
     if (abort.signal.aborted) return;
-    const read = captionReader();
     const decoder = new TextDecoder();
     socket = new WebSocket(`${SOCKET_URL}?access_token=${token}`);
     socket.binaryType = "arraybuffer";
@@ -141,11 +158,30 @@ export function startCaptions({ audio, source, getPass, onText, onFail }: Captio
         waiting.forEach(send);
         waiting = [];
       }
-      if (message.serverContent) onText(read(message));
+      if (!message.serverContent) return;
+      text = reader.read(message);
+      onText(text);
+      if (message.serverContent.inputTranscription) onSentence?.();
     };
     socket.onclose = fail;
   };
 
+  const finish = async () => {
+    if (!ready || abort.signal.aborted) {
+      stop();
+      return undefined;
+    }
+    dropTap();
+    socket?.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }));
+    await new Promise<void>((resolve) => {
+      onSentence = resolve;
+      setTimeout(resolve, reader.isPending() ? LAST_WORDS_MS : NOTHING_PENDING_MS);
+    });
+    const failed = abort.signal.aborted;
+    stop();
+    return failed ? undefined : text;
+  };
+
   void Promise.all([listen(), connect()]).catch(fail);
-  return stop;
+  return { stop, finish };
 }
