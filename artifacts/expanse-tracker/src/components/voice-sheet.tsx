@@ -126,8 +126,9 @@ function SayStep({
     const saved = localStorage.getItem(LANG_KEY);
     return LANGUAGES.find(({ code }) => code === saved) ?? LANGUAGES[0];
   });
-  // Normally the AI listens to a recording. The browser's own listening is the
-  // spare, for when recording isn't possible or the AI can't be reached.
+  // Normally the live captions are read, or the recording when those fail. The
+  // browser's own listening is the spare, for when recording isn't possible or the
+  // AI can't be reached.
   const [browserListens, setBrowserListens] = useState(() => !canRecord());
   const [reading, setReading] = useState(false);
   const [notice, setNotice] = useState<string>();
@@ -166,8 +167,7 @@ function SayStep({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const read = async (audio: Recording | null) => {
-    const said = text.trim();
+  const read = async (audio: Recording | null, said = text.trim()) => {
     if (!said && !audio) return;
     setNotice(undefined);
     setReading(true);
@@ -203,9 +203,16 @@ function SayStep({
 
   const finishRecording = async () => {
     setReading(true);
-    const audio = await recorder.finish().catch(() => null);
+    const spoken = await recorder.finish().catch(() => null);
     if (!mounted.current) return;
-    if (audio) return read(audio);
+    if (spoken?.caption) {
+      // The words the person just watched appear are what gets read. In tests this
+      // was quicker than having the AI listen to the recording, and heard better.
+      const said = `${text} ${spoken.caption}`.trim().slice(0, TEXT_MAX);
+      onTextChange(said);
+      return read(null, said);
+    }
+    if (spoken) return read(spoken.audio);
     setReading(false);
     setNotice(NOT_HEARD);
   };

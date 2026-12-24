@@ -11,12 +11,14 @@ test("sound is brought down to 16 kHz without clipping over", () => {
 });
 
 test("the sentence being said is replaced until it is finished", () => {
-  const read = captionReader();
+  const { read, isPending } = captionReader();
   const interim = (text: string) => read({ serverContent: { interimInputTranscription: { text } } });
   const final = (text: string) => read({ serverContent: { inputTranscription: { text } } });
   assert.equal(interim("বাজার"), "বাজার");
   assert.equal(interim("বাজার পাঁচশো"), "বাজার পাঁচশো");
+  assert.equal(isPending(), true);
   assert.equal(final("বাজার ৫০০ টাকা।"), "বাজার ৫০০ টাকা।");
+  assert.equal(isPending(), false);
   assert.equal(interim(" রিকশা"), "বাজার ৫০০ টাকা। রিকশা");
   assert.equal(final(" রিকশা ৬০ টাকা।"), "বাজার ৫০০ টাকা। রিকশা ৬০ টাকা।");
 });
