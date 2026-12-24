@@ -356,20 +356,26 @@ export default function Dashboard() {
               return (
                 <ResponsiveContainer width="100%" height={220}>
                   <BarChart data={chartData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }} barCategoryGap="30%">
-                    <XAxis dataKey="month" tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} axisLine={false} tickLine={false} />
+                    <XAxis dataKey="month" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
                     <YAxis
                       tickFormatter={(v: number) => v >= 1000 ? `${(v / 1000).toFixed(0)}k` : String(v)}
-                      tick={{ fontSize: 10, fill: "var(--muted-foreground)" }}
+                      tick={{ fontSize: 10, fill: "hsl(var(--muted-foreground))" }}
                       axisLine={false}
                       tickLine={false}
                       width={38}
                     />
                     <Tooltip
                       formatter={(value: number, name: string) => [money(value), name]}
-                      contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid var(--border)", background: "var(--card)", color: "var(--foreground)" }}
-                      cursor={{ fill: "var(--muted)", opacity: 0.5 }}
+                      contentStyle={{ fontSize: 12, borderRadius: 8, border: "1px solid hsl(var(--border))", background: "hsl(var(--card))", color: "hsl(var(--foreground))" }}
+                      itemStyle={{ color: "hsl(var(--foreground))" }}
+                      cursor={{ fill: "hsl(var(--muted))", opacity: 0.5 }}
                     />
-                    <Legend iconType="square" iconSize={10} wrapperStyle={{ fontSize: 11, paddingTop: 12 }} />
+                    <Legend
+                      iconType="square"
+                      iconSize={10}
+                      wrapperStyle={{ fontSize: 11, paddingTop: 12 }}
+                      formatter={(name: string) => <span className="text-muted-foreground">{name}</span>}
+                    />
                     {allHistoryCategories.map((name, i) => (
                       <Bar key={name} dataKey={name} stackId="a" fill={colorOf(name)} radius={i === allHistoryCategories.length - 1 ? [3, 3, 0, 0] : [0, 0, 0, 0]} />
                     ))}

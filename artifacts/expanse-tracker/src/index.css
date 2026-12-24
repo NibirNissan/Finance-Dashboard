@@ -105,6 +105,15 @@
 /* Runs only while the microphone is on, so it is clear the app is listening */
 @keyframes voice-ring { from { transform: scale(.8); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
 .voice-ring { animation: voice-ring 1.4s ease-out infinite; }
+/* Switching theme: the new look opens as a circle from the button. use-theme.ts sets the --theme-* values. */
+@keyframes theme-reveal {
+  from { clip-path: circle(0 at var(--theme-x) var(--theme-y)); }
+  to { clip-path: circle(var(--theme-radius) at var(--theme-x) var(--theme-y)); }
+}
+::view-transition { pointer-events: none; }
+::view-transition-old(root) { animation: none; }
+::view-transition-new(root) { animation: theme-reveal .8s cubic-bezier(.65,0,.35,1) both; mix-blend-mode: normal; }
+.theme-switching, .theme-switching * { transition: none !important; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) {
