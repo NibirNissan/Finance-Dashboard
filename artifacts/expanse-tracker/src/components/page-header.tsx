@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import { Link } from "wouter";
-import { Mic, Moon, Plus, RefreshCw, Sun } from "lucide-react";
-import { useShellTheme } from "@/components/app-shell";
+import { Mic, Plus, RefreshCw } from "lucide-react";
 import { useExpenseEditor } from "@/components/expense-editor";
+import { ThemeMenu } from "@/components/theme-menu";
 import { useLocalUser } from "@/hooks/use-local-user";
 
 /** Title bar shared by the signed-in pages. Children go in a row under the title. */
@@ -18,9 +18,7 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   const { user } = useLocalUser();
-  const { dark, toggleTheme } = useShellTheme();
   const { openAdd, openVoice, refresh } = useExpenseEditor();
-  const themeLabel = dark ? "Switch to light mode" : "Switch to dark mode";
 
   return (
     <header className="border-b border-border/70 px-5 py-5 md:px-10 md:py-7">
@@ -38,15 +36,7 @@ export function PageHeader({
           >
             {(user?.name ?? "U").split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 2)}
           </Link>
-          <button
-            onClick={toggleTheme}
-            data-testid="button-theme-toggle"
-            aria-label={themeLabel}
-            title={themeLabel}
-            className="rounded-full border bg-card p-2.5 text-muted-foreground transition hover:text-foreground"
-          >
-            {dark ? <Sun size={17} /> : <Moon size={17} />}
-          </button>
+          <ThemeMenu />
           {showAdd && (
             <>
               <button

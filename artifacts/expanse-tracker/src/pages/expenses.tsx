@@ -121,7 +121,7 @@ function Ledger({ expenses }: { expenses: Expense[] }) {
           </EmptyState>
         </div>
       ) : (
-        <div className="mt-2 grid gap-6">
+        <div className="mt-2 grid grid-cols-1 gap-6">
           {shown.map((group) => (
             <section key={group.month}>
               <div className="mb-2 flex items-baseline justify-between gap-4 px-1">
