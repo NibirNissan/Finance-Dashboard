@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalUser } from "@/hooks/use-local-user";
 import { useToast } from "@/hooks/use-toast";
+import { AppIcon } from "@/components/app-icon";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Check, Clock, Crown, Zap } from "lucide-react";
@@ -133,7 +134,10 @@ export default function Pricing({ inShell = false }: { inShell?: boolean }) {
           <button onClick={() => navigate(isAuthenticated ? "/dashboard" : "/")} className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors text-sm">
             <ArrowLeft className="w-4 h-4" /> Back
           </button>
-          <span className="font-semibold text-foreground tracking-tight">Expense Tracker · Pricing</span>
+          <span className="flex items-center gap-2 font-semibold text-foreground tracking-tight">
+            <AppIcon className="size-8" />
+            <span><span className="hidden sm:inline">Expense Tracker · </span>Pricing</span>
+          </span>
           {!isAuthenticated ? (
             <button onClick={() => navigate("/")} className="text-sm bg-primary text-primary-foreground px-3 py-1.5 rounded-lg hover:opacity-90 transition-colors">Sign in</button>
           ) : <div className="w-16" />}

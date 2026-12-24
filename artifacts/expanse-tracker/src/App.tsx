@@ -57,7 +57,7 @@ const clerkAppearance = {
   options: {
     logoPlacement: "inside" as const,
     logoLinkUrl: basePath || "/",
-    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+    logoImageUrl: `${window.location.origin}${basePath}/icons/icon-192.png`,
     // Hides the "Development mode" label only. The app still uses Clerk test keys
     // until a production instance is set up, which needs a domain we own.
     unsafe_disableDevelopmentModeWarnings: true,
@@ -91,7 +91,7 @@ const clerkAppearance = {
     formFieldSuccessText: "text-emerald-600",
     alertText: "text-stone-800",
     logoBox: "flex justify-center pb-1",
-    logoImage: "h-9 w-auto",
+    logoImage: "h-14 w-auto",
     socialButtonsBlockButton:
       "border border-stone-200 hover:bg-stone-50 transition-colors rounded-xl",
     formButtonPrimary:

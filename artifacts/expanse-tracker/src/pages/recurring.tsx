@@ -120,8 +120,10 @@ function Item({ item: { latest }, children }: { item: RecurringItem; children?: 
         <p className="truncate text-sm font-semibold">{latest.title}</p>
         <p className="mt-1 truncate text-xs text-muted-foreground">Last on {prettyDate(latest.date)}, {latest.category}</p>
       </div>
-      <span className="shrink-0 font-mono text-sm font-medium">{money(latest.amount)}</span>
-      {children}
+      <div className="flex shrink-0 flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-3">
+        <span className="font-mono text-sm font-medium">{money(latest.amount)}</span>
+        {children}
+      </div>
     </div>
   );
 }

@@ -16,7 +16,7 @@ export function ThemeMenu() {
         data-testid="button-theme"
         aria-label="Change theme"
         title="Change theme"
-        className="rounded-full border bg-card p-2.5 text-muted-foreground outline-none transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+        className="grid size-10 shrink-0 place-items-center rounded-full border bg-card text-muted-foreground outline-none transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Palette size={17} />
       </DropdownMenuTrigger>

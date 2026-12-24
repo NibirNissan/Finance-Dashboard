@@ -21,7 +21,7 @@ export function PageHeader({
   const { openAdd, openVoice, refresh } = useExpenseEditor();
 
   return (
-    <header className="border-b border-border/70 px-5 py-5 md:px-10 md:py-7">
+    <header className="border-b border-border/70 px-4 py-5 sm:px-5 md:px-10 md:py-7">
       <div className="flex items-center justify-between gap-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">{eyebrow}</p>
@@ -32,7 +32,7 @@ export function PageHeader({
             href="/profile"
             title={user?.name ?? "Profile"}
             aria-label="Profile"
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground shadow-sm transition hover:opacity-80"
+            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground shadow-sm transition hover:opacity-80"
           >
             {(user?.name ?? "U").split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 2)}
           </Link>
@@ -43,7 +43,7 @@ export function PageHeader({
                 onClick={refresh}
                 data-testid="button-refresh"
                 aria-label="Refresh expenses"
-                className="hidden rounded-full border bg-card p-2.5 text-muted-foreground transition hover:-rotate-12 hover:text-foreground sm:block"
+                className="hidden size-10 shrink-0 place-items-center rounded-full border bg-card text-muted-foreground transition hover:-rotate-12 hover:text-foreground sm:grid"
               >
                 <RefreshCw size={17} />
               </button>

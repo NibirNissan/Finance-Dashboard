@@ -7,8 +7,8 @@ import {
   Shield,
   Tag,
   TrendingUp,
-  Wallet,
 } from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
 
 const slides = [
   {
@@ -81,9 +81,7 @@ export default function Landing() {
       {/* ── Navbar ── */}
       <nav className="sticky top-0 z-50 bg-[#F5F0E8]/90 backdrop-blur border-b border-stone-200 px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-full bg-stone-900 flex items-center justify-center">
-            <Wallet className="w-4 h-4 text-amber-400" />
-          </div>
+          <AppIcon />
           <span className="font-semibold tracking-tight text-stone-900">Expense Tracker</span>
         </div>
         <div className="flex gap-2">
@@ -159,9 +157,7 @@ export default function Landing() {
           <div className="bg-white rounded-2xl shadow-xl border border-stone-100 p-8 space-y-5">
             {/* Header */}
             <div className="text-center space-y-1">
-              <div className="w-12 h-12 rounded-2xl bg-stone-900 flex items-center justify-center mx-auto mb-4">
-                <Wallet className="w-6 h-6 text-amber-400" />
-              </div>
+              <AppIcon className="size-16 mx-auto mb-4" />
               <h2 className="text-xl font-semibold text-stone-900">Start tracking today</h2>
               <p className="text-sm text-stone-500">Free forever. Upgrade when you're ready.</p>
             </div>
@@ -343,9 +339,7 @@ export default function Landing() {
       {/* ── Footer ── */}
       <footer className="bg-stone-900 text-white/40 py-8 px-6 text-center text-sm">
         <div className="flex items-center justify-center gap-2 mb-2">
-          <div className="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center">
-            <Wallet className="w-3 h-3 text-amber-400" />
-          </div>
+          <AppIcon className="size-7" />
           <span className="text-white/70 font-medium">Expense Tracker</span>
         </div>
         <p>Your personal finance, clearly tracked.</p>

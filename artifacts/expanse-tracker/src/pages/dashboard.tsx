@@ -32,6 +32,7 @@ import {
   X,
 } from "lucide-react";
 import { AnimatedMoney } from "@/components/animated-money";
+import { APP_ICON_URL } from "@/components/app-icon";
 import { useExpenseEditor } from "@/components/expense-editor";
 import { ExpenseRow } from "@/components/expense-row";
 import { PageHeader } from "@/components/page-header";
@@ -136,6 +137,11 @@ export default function Dashboard() {
       import("jspdf"),
       import("jspdf-autotable"),
     ]);
+    const icon = new Image();
+    icon.src = APP_ICON_URL;
+    // The report is still worth downloading if the icon can't load
+    const hasIcon = await icon.decode().then(() => true, () => false);
+    const titleX = hasIcon ? 114 : 42;
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
     doc.setFillColor(33, 53, 73);
@@ -143,10 +149,11 @@ export default function Dashboard() {
     doc.setTextColor(250, 248, 242);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(26);
-    doc.text("Expense Tracker", 42, 52);
+    if (hasIcon) doc.addImage(icon, "PNG", 42, 28, 58, 58, undefined, "FAST");
+    doc.text("Expense Tracker", titleX, 52);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(11);
-    doc.text("Monthly spending report", 42, 76);
+    doc.text("Monthly spending report", titleX, 76);
     doc.text(monthLabel(selectedMonth), pageWidth - 42, 76, { align: "right" });
     doc.setTextColor(33, 53, 73);
     doc.setFont("helvetica", "bold");
@@ -228,13 +235,13 @@ export default function Dashboard() {
           eyebrow="Personal ledger"
           title={<>Good morning, {user?.name?.split(" ")[0] ?? "there"}<span className="text-accent">.</span></>}
         >
-           <div className="mx-auto mt-5 flex max-w-[1240px] flex-wrap items-center justify-between gap-3 sm:mt-6">
-            <div className="flex items-center gap-1 rounded-xl border bg-card p-1 shadow-sm">
+           <div className="mx-auto mt-5 flex max-w-[1240px] items-center justify-between gap-3 sm:mt-6">
+            <div className="flex h-11 flex-1 items-center justify-between gap-1 rounded-xl border bg-card p-1 shadow-sm sm:flex-none">
               <button
                 onClick={() => setSelectedMonth(shiftMonth(selectedMonth, -1))}
                 data-testid="button-previous-month"
                 aria-label="Previous month"
-                className="rounded-lg p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                className="grid h-full w-10 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
               >
                 <ArrowLeft size={15} />
               </button>
@@ -245,7 +252,7 @@ export default function Dashboard() {
                 onClick={() => setSelectedMonth(shiftMonth(selectedMonth, 1))}
                 data-testid="button-next-month"
                 aria-label="Next month"
-                className="rounded-lg p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                className="grid h-full w-10 place-items-center rounded-lg text-muted-foreground transition hover:bg-muted hover:text-foreground"
               >
                 <ArrowRight size={15} />
               </button>
@@ -253,10 +260,11 @@ export default function Dashboard() {
             <button
               onClick={() => void downloadReport()}
               data-testid="button-download-report"
-              className="flex items-center gap-2 rounded-lg border bg-card px-3.5 py-2.5 text-sm font-semibold text-foreground shadow-sm transition hover:-translate-y-0.5 hover:bg-muted"
+              aria-label="Download monthly report (PDF)"
+              className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-xl border bg-card text-sm sm:px-3.5 font-semibold text-foreground shadow-sm transition hover:-translate-y-0.5 hover:bg-muted"
             >
               <Download size={16} />
-              <span>Download Monthly Report (PDF)</span>
+              <span className="hidden sm:inline">Download Monthly Report (PDF)</span>
             </button>
           </div>
         </PageHeader>

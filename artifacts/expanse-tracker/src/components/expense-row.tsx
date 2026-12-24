@@ -31,10 +31,13 @@ export function ExpenseRow({ expense }: { expense: Expense }) {
             <span>{expense.category || "No category"}</span><span className="size-1 rounded-full bg-border" /><span className="whitespace-nowrap">{saving ? "Saving…" : prettyDate(expense.date)}</span>
           </div>
         </div>
-        <span className="shrink-0 whitespace-nowrap font-mono text-sm font-medium">{money(expense.amount)}</span>
-        <div className={`flex shrink-0 gap-1 transition ${saving ? "invisible" : "md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"}`}>
-          <button onClick={() => openEdit(expense)} aria-label={`Edit ${expense.title}`} data-testid={`button-edit-expense-${expense.id}`} className="rounded-md p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"><Pencil size={15} /></button>
-          <button onClick={() => askDelete(expense)} aria-label={`Delete ${expense.title}`} data-testid={`button-delete-expense-${expense.id}`} className="rounded-md p-2 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"><Trash2 size={15} /></button>
+        {/* On phones the buttons go under the amount, which leaves the name its room */}
+        <div className="flex shrink-0 flex-col items-end gap-1 md:flex-row md:items-center md:gap-3">
+          <span className="whitespace-nowrap font-mono text-sm font-medium">{money(expense.amount)}</span>
+          <div className={`-mb-2 -mr-2 flex gap-1 transition md:m-0 ${saving ? "invisible" : "md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"}`}>
+            <button onClick={() => openEdit(expense)} aria-label={`Edit ${expense.title}`} data-testid={`button-edit-expense-${expense.id}`} className="grid size-9 place-items-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"><Pencil size={15} /></button>
+            <button onClick={() => askDelete(expense)} aria-label={`Delete ${expense.title}`} data-testid={`button-delete-expense-${expense.id}`} className="grid size-9 place-items-center rounded-md text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"><Trash2 size={15} /></button>
+          </div>
         </div>
       </div>
     </m.div>

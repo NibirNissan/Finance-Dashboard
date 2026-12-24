@@ -68,7 +68,7 @@ function Ledger({ expenses }: { expenses: Expense[] }) {
 
   return (
     <>
-      <div className="grid gap-3 md:grid-cols-[1fr_auto]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-[minmax(0,1fr)_auto]">
         <label className="relative block">
           <span className="sr-only">Search expenses</span>
           <Search size={17} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
@@ -121,7 +121,7 @@ function Ledger({ expenses }: { expenses: Expense[] }) {
           </EmptyState>
         </div>
       ) : (
-        <div className="mt-2 grid grid-cols-1 gap-6">
+        <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-6">
           {shown.map((group) => (
             <section key={group.month}>
               <div className="mb-2 flex items-baseline justify-between gap-4 px-1">

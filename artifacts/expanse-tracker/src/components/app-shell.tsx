@@ -2,7 +2,6 @@ import type { MouseEvent, ReactNode } from "react";
 import { Link } from "wouter";
 import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
 import {
-  CircleDollarSign,
   LayoutDashboard,
   Mic,
   Plus,
@@ -14,6 +13,7 @@ import {
   User,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
 import { ExpenseEditorProvider, useExpenseEditor } from "@/components/expense-editor";
 import { useLocalUser } from "@/hooks/use-local-user";
 import { useScrollingDown } from "@/hooks/use-scrolling-down";
@@ -84,9 +84,7 @@ function Sidebar({ path }: { path: string }) {
   return (
     <aside className="app-sidebar no-scrollbar fixed inset-y-0 left-0 z-10 hidden w-[238px] flex-col overflow-y-auto bg-sidebar px-6 py-7 text-sidebar-foreground md:flex">
       <div className="flex items-center gap-2.5">
-        <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-          <CircleDollarSign size={19} />
-        </div>
+        <AppIcon />
         <span className="whitespace-nowrap font-serif text-[23px] tracking-tight">Expense Tracker</span>
       </div>
       <div className="mt-12 text-[10px] font-semibold uppercase tracking-[.18em] text-sidebar-foreground/45">
@@ -176,24 +174,25 @@ function AddButtons() {
   const scrollingDown = useScrollingDown();
 
   return (
-    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-5 z-30 flex items-center gap-3 md:hidden">
+    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 items-stretch rounded-full bg-primary p-1 font-semibold text-primary-foreground shadow-lg md:hidden">
       <button
         onClick={openVoice}
         aria-label="Add by voice"
         data-testid="button-fab-voice"
-        className="grid size-14 place-items-center rounded-full border bg-card text-foreground shadow-lg transition"
+        className="grid w-12 place-items-center rounded-full transition"
       >
         <Mic size={22} />
       </button>
+      <span aria-hidden className="my-3 w-px bg-primary-foreground/25" />
       <button
         onClick={() => openAdd()}
         aria-label="Add expense"
         data-testid="button-fab-add"
-        className="flex h-14 items-center rounded-full bg-primary px-4 font-semibold text-primary-foreground shadow-lg transition"
+        className="flex min-w-12 items-center justify-center rounded-full px-3 transition"
       >
         <Plus size={24} />
         <span className={`grid transition-[grid-template-columns,opacity] duration-300 ease-out ${scrollingDown ? "grid-cols-[0fr] opacity-0" : "grid-cols-[1fr] opacity-100"}`}>
-          <span className="overflow-hidden whitespace-nowrap"><span className="pl-2 pr-1.5">Add expense</span></span>
+          <span className="overflow-hidden whitespace-nowrap"><span className="pl-1.5 pr-1.5">Add</span></span>
         </span>
       </button>
     </div>
