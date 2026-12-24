@@ -84,7 +84,7 @@ export default function Landing() {
           <div className="w-7 h-7 rounded-full bg-stone-900 flex items-center justify-center">
             <Wallet className="w-4 h-4 text-amber-400" />
           </div>
-          <span className="font-semibold tracking-tight text-stone-900">expanse</span>
+          <span className="font-semibold tracking-tight text-stone-900">Expense Tracker</span>
         </div>
         <div className="flex gap-2">
           <button
@@ -122,7 +122,7 @@ export default function Landing() {
             <span className="text-amber-500">clearly.</span>
           </h1>
           <p className="text-lg text-stone-600 max-w-md leading-relaxed">
-            Expanse Tracker helps you log daily expenses, understand monthly
+            Expense Tracker helps you log daily expenses, understand monthly
             spending patterns, and stay on top of recurring bills — all in one
             clean dashboard.
           </p>
@@ -214,7 +214,7 @@ export default function Landing() {
       <section className="bg-stone-900 text-white py-20 px-6">
         <div className="max-w-5xl mx-auto">
           <p className="text-amber-400 text-sm font-medium uppercase tracking-widest mb-3">
-            Why Expanse
+            Why Expense Tracker
           </p>
           <h2 className="text-3xl font-serif font-bold mb-12 max-w-lg">
             Everything you need to understand your spending
@@ -346,7 +346,7 @@ export default function Landing() {
           <div className="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center">
             <Wallet className="w-3 h-3 text-amber-400" />
           </div>
-          <span className="text-white/70 font-medium">expanse</span>
+          <span className="text-white/70 font-medium">Expense Tracker</span>
         </div>
         <p>Your personal finance, clearly tracked.</p>
       </footer>

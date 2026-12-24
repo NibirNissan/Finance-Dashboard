@@ -37,7 +37,10 @@
 - [x] "By category" progress bars
 - [x] Expense list (8 most recent for selected month) with edit/delete actions
 - [x] Announcement banner (shown when admin enables it via Global Settings)
-- [x] Sidebar navigation (Expenses, Profile, Pricing, Admin Panel for admins)
+- [x] Sidebar navigation (Overview, Expenses, Insights, Recurring, Profile, Pricing, Admin Panel for admins); bottom tab bar on phones
+- [x] `/expenses`: search and filter across every month
+- [x] `/insights`: daily average, comparison with the month before, daily chart, change per category
+- [x] `/recurring`: monthly costs, with the ones not added yet this month
 
 ### User Profile
 - [x] View name, email (read-only — managed by Clerk), account type, phone
@@ -75,7 +78,6 @@
 - **Admin sign-in via Clerk:** The seeded admin (`admin@expanse.app`) needs to sign up via Clerk with the same email. The JIT provisioner will match by email and link the existing admin row (with `role = 'admin'`) to the new Clerk identity.
 - **Category deletion is not guarded:** Deleting a category does not prevent existing expenses from referencing it. Those expenses still display correctly (free-text field) but won't appear in filter bar.
 - **No pagination on expense list:** Dashboard shows only the 8 most recent expenses for the selected month. Older entries are in totals and PDF export.
-- **Mobile layout not fully tested:** Sidebar is hidden on mobile with no hamburger/bottom-tab navigation.
 
 ---
 
@@ -83,13 +85,11 @@
 
 ### High Priority
 - [ ] **Mobile app** (Task #2 — currently merging): React Native / Expo companion app; will need Clerk Expo SDK integration (`@clerk/expo`).
-- [ ] **Expense history beyond current month** (Task #4): Persistent history view with pagination across all months.
 
 ### Medium Priority
 - [ ] **Edit expense after logging** (Task #5 — proposed): Already works on web.
 - [ ] **Native date picker** (Task #6 — proposed): Replace text date input with native picker.
 - [ ] **In-dashboard subscription badge:** Show plan + expiry in sidebar footer with "Upgrade" CTA for free users.
-- [ ] **Mobile sidebar / hamburger menu:** Bottom-tab navigation or slide-out drawer for mobile.
 
 ### Low Priority / Future
 - [ ] **Expense notes field:** Optional free-text note per expense (not yet in schema).

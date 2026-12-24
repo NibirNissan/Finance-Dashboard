@@ -1,0 +1,42 @@
+import { m } from "framer-motion";
+import { Pencil, Trash2 } from "lucide-react";
+import type { Expense } from "@workspace/api-client-react";
+import { useExpenseEditor } from "@/components/expense-editor";
+import { money, prettyDate } from "@/lib/expense-format";
+
+/** One ledger line. Key it with `rowKeyOf(expense.id)` so it stays put while saving. */
+export function ExpenseRow({ expense }: { expense: Expense }) {
+  const { colorOf, rowKeyOf, highlighted, openEdit, askDelete } = useExpenseEditor();
+  const saving = expense.id < 0;
+  const color = colorOf(expense.category);
+  const rowKey = rowKeyOf(expense.id);
+  const isNew = rowKey < 0 && !highlighted.current.has(rowKey);
+
+  return (
+    <m.div
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: "auto", opacity: 1 }}
+      exit={{ height: 0, opacity: 0 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      className="overflow-hidden border-b last:border-0"
+    >
+      <div onAnimationEnd={() => highlighted.current.add(rowKey)} data-testid={`row-expense-${expense.id}`} className={`group flex items-center gap-3 px-4 py-4 transition-colors hover:bg-muted/50 md:px-6 ${isNew ? "row-new" : ""}`}>
+        <div className="grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold" style={{ backgroundColor: `${color}18`, color }}>
+          {expense.title.slice(0, 1).toUpperCase()}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{expense.title}</p>
+          {expense.note && <p className="truncate text-xs text-muted-foreground">{expense.note}</p>}
+          <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+            <span>{expense.category || "No category"}</span><span className="size-1 rounded-full bg-border" /><span className="whitespace-nowrap">{saving ? "Saving…" : prettyDate(expense.date)}</span>
+          </div>
+        </div>
+        <span className="shrink-0 whitespace-nowrap font-mono text-sm font-medium">{money(expense.amount)}</span>
+        <div className={`flex shrink-0 gap-1 transition ${saving ? "invisible" : "md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"}`}>
+          <button onClick={() => openEdit(expense)} aria-label={`Edit ${expense.title}`} data-testid={`button-edit-expense-${expense.id}`} className="rounded-md p-2 text-muted-foreground transition hover:bg-muted hover:text-foreground"><Pencil size={15} /></button>
+          <button onClick={() => askDelete(expense)} aria-label={`Delete ${expense.title}`} data-testid={`button-delete-expense-${expense.id}`} className="rounded-md p-2 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"><Trash2 size={15} /></button>
+        </div>
+      </div>
+    </m.div>
+  );
+}

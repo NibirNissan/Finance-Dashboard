@@ -68,7 +68,7 @@ Categories use a predefined palette with fallback for dynamically created ones:
 - **Card padding:** `p-6` (24px) on desktop, `p-4` (16px) on mobile.
 - **Section gap:** `gap-6` between cards in a grid, `gap-4` within a card.
 - **Max content width:** `max-w-6xl` (1152px) centered on admin/CMS pages; `max-w-[1240px]` on dashboard.
-- **Sidebar width:** `238px` fixed on `md+` breakpoints; hidden (off-canvas or omitted) on mobile.
+- **Sidebar width:** `238px` fixed on `md+` breakpoints; replaced by the bottom tab bar on mobile.
 
 ## Mobile-First Rules
 
@@ -76,7 +76,7 @@ Categories use a predefined palette with fallback for dynamically created ones:
 - Form inputs: `h-11 rounded-lg` with `px-3` horizontal padding.
 - Category and type selector buttons in the expense form: `py-2.5 px-2` minimum.
 - No horizontal overflow — all tables wrap or scroll inside their container (`overflow-x-auto`).
-- Bottom navigation is NOT implemented; sidebar is the primary nav pattern.
+- Phones get a five-tab bottom bar (`TabBar` in `app-shell.tsx`); the sidebar takes over from `md` up. Both read `NAV_ITEMS`.
 
 ## Component Conventions
 
@@ -120,6 +120,7 @@ bg-amber-50 border-b border-amber-200 px-6 py-3 text-sm text-amber-800 text-cent
 - **Progress bars** (category breakdown): `transition-all duration-700` for width changes.
 - **Add expense:** bottom sheet on phones (vaul), dialog from `md` up. New rows open in height and flash the accent once; the month total counts to its new value.
 - **Scroll:** lower sections fade up once when first seen; the phone add button shrinks to its icon while scrolling down.
+- **Changing page:** the app shell stays mounted, the sidebar highlight slides to the chosen item and the page fades up (`.page-enter`). Every page opens at the top; choosing the current page glides back up.
 - **Press / error:** every button scales to `.96` when pressed; a refused save shakes the missing field.
 - All motion is switched off under `prefers-reduced-motion`.
 - No infinite animations except: landing page slideshow auto-play, announcement badge pulse dot.

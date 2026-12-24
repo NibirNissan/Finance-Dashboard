@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
+import type { ComponentType, ReactNode } from "react";
 import {
   ClerkProvider,
   SignIn,
@@ -17,10 +18,14 @@ import {
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AppShell } from "@/components/app-shell";
 import { InstallBanner } from "@/components/install-app";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Landing from "@/pages/landing";
+import Expenses from "@/pages/expenses";
+import Insights from "@/pages/insights";
+import Recurring from "@/pages/recurring";
 import Profile from "@/pages/profile";
 import Pricing from "@/pages/pricing";
 import Admin from "@/pages/admin";
@@ -166,7 +171,7 @@ function HomeRedirect() {
   return <Landing />;
 }
 
-function PrivateRoute({ component: Component }: { component: React.ComponentType }) {
+function PrivateRoute({ children }: { children: ReactNode }) {
   const { isSignedIn, isLoaded } = useAuth();
   const { user, isLoading: userLoading, isError: profileError } = useLocalUser();
   const [, navigate] = useLocation();
@@ -186,7 +191,7 @@ function PrivateRoute({ component: Component }: { component: React.ComponentType
   if (!isLoaded || !isSignedIn || userLoading) return null;
   if (profileError || !user) return null;
   if (user.accountType === null) return null;
-  return <Component />;
+  return <>{children}</>;
 }
 
 function OnboardingRoute() {
@@ -208,7 +213,7 @@ function OnboardingRoute() {
   return <Onboarding />;
 }
 
-function AdminRoute({ component: Component }: { component: React.ComponentType }) {
+function AdminRoute({ component: Component }: { component: ComponentType }) {
   const { isSignedIn, isLoaded } = useAuth();
   const { user } = useLocalUser();
   const [, navigate] = useLocation();
@@ -224,21 +229,57 @@ function AdminRoute({ component: Component }: { component: React.ComponentType }
 }
 
 // ── Router ────────────────────────────────────────────────────────────────────
+/** Pages that open inside the app shell. */
+const SHELL_PAGES: Record<string, ComponentType> = {
+  "/dashboard": Dashboard,
+  "/expenses": Expenses,
+  "/insights": Insights,
+  "/recurring": Recurring,
+  "/profile": Profile,
+  "/pricing": () => <Pricing inShell />,
+};
+
+/**
+ * The browser keeps the old scroll position when only the route changes, so a
+ * new page would open partway down. Runs before paint, so nothing jumps.
+ */
+function useScrollToTop(path: string) {
+  // Braces matter: newer browsers return a promise here, which React would
+  // mistake for a cleanup function.
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [path]);
+}
+
 function Router() {
+  const [location] = useLocation();
+  const { user, isLoading } = useLocalUser();
+  const path = location.toLowerCase().replace(/(.)\/+$/, "$1");
+  useScrollToTop(path);
+
+  // Pricing is public too: visitors get it as a page of its own, without the shell
+  if (path === "/pricing" && isLoading) return null;
+  const isPublicPricing = path === "/pricing" && !user?.accountType;
+  const Page = isPublicPricing ? undefined : SHELL_PAGES[path];
+
+  if (Page) {
+    return (
+      <PrivateRoute>
+        <AppShell path={path}>
+          <Page />
+        </AppShell>
+      </PrivateRoute>
+    );
+  }
+
   return (
     <Switch>
       <Route path="/" component={HomeRedirect} />
-      <Route path="/pricing" component={Pricing} />
+      <Route path="/pricing">{() => <Pricing />}</Route>
       {/* REQUIRED: /*? optional wildcard handles Clerk's OAuth sub-paths */}
       <Route path="/sign-in/*?" component={SignInPage} />
       <Route path="/sign-up/*?" component={SignUpPage} />
       <Route path="/onboarding" component={OnboardingRoute} />
-      <Route path="/dashboard">
-        {() => <PrivateRoute component={Dashboard} />}
-      </Route>
-      <Route path="/profile">
-        {() => <PrivateRoute component={Profile} />}
-      </Route>
       <Route path="/admin">
         {() => <AdminRoute component={Admin} />}
       </Route>

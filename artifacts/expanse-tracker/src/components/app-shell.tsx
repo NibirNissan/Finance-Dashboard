@@ -1,0 +1,203 @@
+import { createContext, useContext } from "react";
+import type { MouseEvent, ReactNode } from "react";
+import { Link } from "wouter";
+import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
+import {
+  CircleDollarSign,
+  LayoutDashboard,
+  Plus,
+  ReceiptText,
+  Repeat,
+  Shield,
+  Sparkles,
+  TrendingUp,
+  User,
+} from "lucide-react";
+import type { LucideIcon } from "lucide-react";
+import { ExpenseEditorProvider, useExpenseEditor } from "@/components/expense-editor";
+import { useLocalUser } from "@/hooks/use-local-user";
+import { useScrollingDown } from "@/hooks/use-scrolling-down";
+import { useTheme } from "@/hooks/use-theme";
+
+interface NavItem {
+  path: string;
+  label: string;
+  icon: LucideIcon;
+  /** Shown in the phone tab bar, which only has room for five. */
+  tab?: boolean;
+  /** Has the add-expense button and its N shortcut. */
+  canAdd?: boolean;
+}
+
+const NAV_ITEMS: NavItem[] = [
+  { path: "/dashboard", label: "Overview", icon: LayoutDashboard, tab: true, canAdd: true },
+  { path: "/expenses", label: "Expenses", icon: ReceiptText, tab: true, canAdd: true },
+  { path: "/insights", label: "Insights", icon: TrendingUp, tab: true, canAdd: true },
+  { path: "/recurring", label: "Recurring", icon: Repeat, tab: true, canAdd: true },
+  { path: "/profile", label: "Profile", icon: User, tab: true },
+  { path: "/pricing", label: "Pricing", icon: Sparkles },
+];
+const ADMIN_ITEM: NavItem = { path: "/admin", label: "Admin Panel", icon: Shield };
+
+/** h-11 rows with a gap-1 between them. */
+const NAV_ROW_PX = 48;
+
+const ThemeContext = createContext<ReturnType<typeof useTheme> | null>(null);
+
+export function useShellTheme() {
+  const theme = useContext(ThemeContext);
+  if (!theme) throw new Error("useShellTheme needs an AppShell above it");
+  return theme;
+}
+
+/** The page is already open, so choosing it again glides back to its top. */
+const backToTop = (event: MouseEvent) => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+  event.preventDefault();
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.scrollTo({ top: 0, behavior: calm ? "auto" : "smooth" });
+};
+
+/**
+ * Frame around every signed-in page. It stays mounted while pages change, which
+ * is what lets the sidebar highlight slide and the content fade in.
+ */
+export function AppShell({ path, children }: { path: string; children: ReactNode }) {
+  const theme = useTheme();
+  const canAdd = NAV_ITEMS.some((item) => item.path === path && item.canAdd);
+
+  return (
+    <ThemeContext.Provider value={theme}>
+      <LazyMotion features={domAnimation} strict>
+        <MotionConfig reducedMotion="user">
+          <ExpenseEditorProvider shortcut={canAdd}>
+            <div className="grain min-h-[100dvh] bg-background">
+              <Sidebar path={path} />
+              <main className="pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:ml-[238px] md:pb-0">
+                <div key={path} className="page-enter">
+                  {children}
+                </div>
+              </main>
+              {canAdd && <AddButton />}
+              <TabBar path={path} />
+            </div>
+          </ExpenseEditorProvider>
+        </MotionConfig>
+      </LazyMotion>
+    </ThemeContext.Provider>
+  );
+}
+
+function Sidebar({ path }: { path: string }) {
+  const { user } = useLocalUser();
+  const items = user?.role === "admin" ? [...NAV_ITEMS, ADMIN_ITEM] : NAV_ITEMS;
+  const activeIndex = items.findIndex((item) => item.path === path);
+
+  return (
+    <aside className="no-scrollbar fixed inset-y-0 left-0 z-10 hidden w-[238px] flex-col overflow-y-auto bg-sidebar px-6 py-7 text-sidebar-foreground md:flex">
+      <div className="flex items-center gap-2.5">
+        <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+          <CircleDollarSign size={19} />
+        </div>
+        <span className="whitespace-nowrap font-serif text-[23px] tracking-tight">Expense Tracker</span>
+      </div>
+      <div className="mt-12 text-[10px] font-semibold uppercase tracking-[.18em] text-sidebar-foreground/45">
+        Your money, clearly
+      </div>
+      <nav aria-label="Main" className="relative mt-4 grid gap-1">
+        <span
+          aria-hidden
+          data-testid="nav-highlight"
+          className="absolute inset-x-0 top-0 h-11 rounded-lg bg-sidebar-accent transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]"
+          style={{ transform: `translateY(${Math.max(activeIndex, 0) * NAV_ROW_PX}px)`, opacity: activeIndex < 0 ? 0 : 1 }}
+        >
+          <span className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-sidebar-primary" />
+        </span>
+        {items.map(({ path: to, label, icon: Icon }) => {
+          const active = to === path;
+          return (
+            <Link
+              key={to}
+              href={to}
+              onClick={active ? backToTop : undefined}
+              aria-current={active ? "page" : undefined}
+              data-testid={`nav-${to.slice(1)}`}
+              className={`group relative flex h-11 items-center gap-3 rounded-lg px-3 text-sm outline-none transition-colors duration-300 focus-visible:ring-2 focus-visible:ring-sidebar-ring ${active ? "font-semibold text-sidebar-foreground" : "font-medium text-sidebar-foreground/70 hover:text-sidebar-foreground"}`}
+            >
+              <Icon
+                size={17}
+                className={`transition duration-300 ${active ? "text-sidebar-primary" : "text-sidebar-primary/60 group-hover:translate-x-0.5 group-hover:text-sidebar-primary"}`}
+              />
+              <span className={`transition-transform duration-300 ${active ? "" : "group-hover:translate-x-0.5"}`}>{label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="mt-auto pt-6">
+        <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/60 p-4">
+          <Sparkles size={16} className="mb-3 text-sidebar-primary" />
+          <p className="text-sm leading-5">Small entries make a steady picture.</p>
+          <p className="mt-2 text-xs text-sidebar-foreground/50">Keep going, one day at a time.</p>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+function TabBar({ path }: { path: string }) {
+  const tabs = NAV_ITEMS.filter((item) => item.tab);
+  const activeIndex = tabs.findIndex((item) => item.path === path);
+
+  return (
+    <nav
+      aria-label="Main"
+      className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
+    >
+      <div className="relative grid grid-cols-5">
+        <span
+          aria-hidden
+          className="absolute left-0 top-0 h-0.5 w-1/5 px-5 transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]"
+          style={{ transform: `translateX(${Math.max(activeIndex, 0) * 100}%)`, opacity: activeIndex < 0 ? 0 : 1 }}
+        >
+          <span className="block h-full rounded-full bg-primary" />
+        </span>
+        {tabs.map(({ path: to, label, icon: Icon }) => {
+          const active = to === path;
+          return (
+            <Link
+              key={to}
+              href={to}
+              onClick={active ? backToTop : undefined}
+              aria-current={active ? "page" : undefined}
+              data-testid={`tab-${to.slice(1)}`}
+              className={`flex h-14 flex-col items-center justify-center gap-1 text-[11px] transition-colors duration-300 ${active ? "font-semibold text-foreground" : "font-medium text-muted-foreground"}`}
+            >
+              <Icon size={19} />
+              {label}
+            </Link>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+/** Phones only: larger screens have the button in the page header. */
+function AddButton() {
+  const { openAdd } = useExpenseEditor();
+  const scrollingDown = useScrollingDown();
+
+  return (
+    <button
+      onClick={() => openAdd()}
+      aria-label="Add expense"
+      data-testid="button-fab-add"
+      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-5 z-30 flex h-14 items-center rounded-full bg-primary px-4 font-semibold text-primary-foreground shadow-lg transition md:hidden"
+    >
+      <Plus size={24} />
+      <span className={`grid transition-[grid-template-columns,opacity] duration-300 ease-out ${scrollingDown ? "grid-cols-[0fr] opacity-0" : "grid-cols-[1fr] opacity-100"}`}>
+        <span className="overflow-hidden whitespace-nowrap"><span className="pl-2 pr-1.5">Add expense</span></span>
+      </span>
+    </button>
+  );
+}

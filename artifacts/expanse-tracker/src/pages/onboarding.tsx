@@ -80,7 +80,7 @@ export default function Onboarding() {
           <span className="text-xl font-black text-white">E</span>
         </div>
         <span className="text-sm font-semibold tracking-widest text-stone-500 uppercase">
-          Expanse Tracker
+          Expense Tracker
         </span>
       </div>
 
