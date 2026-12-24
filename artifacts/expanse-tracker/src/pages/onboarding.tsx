@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { User, Users, Loader2, ArrowRight } from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -76,9 +77,7 @@ export default function Onboarding() {
     <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-stone-950 px-4 py-12">
       {/* Logo mark */}
       <div className="mb-10 flex flex-col items-center gap-3">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 shadow-lg shadow-amber-500/20">
-          <span className="text-xl font-black text-white">E</span>
-        </div>
+        <AppIcon className="size-16" />
         <span className="text-sm font-semibold tracking-widest text-stone-500 uppercase">
           Expense Tracker
         </span>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
 import { Download, Share, Smartphone, X } from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
 import { Button } from "@/components/ui/button";
 import { promptInstall, useInstallMode } from "@/lib/pwa";
 
@@ -43,11 +44,7 @@ export function InstallBanner() {
 
   return (
     <div className="flex items-center gap-3 bg-stone-900 px-4 py-2.5 text-white md:hidden">
-      <img
-        src={`${import.meta.env.BASE_URL}icons/icon-192.png`}
-        alt=""
-        className="w-9 h-9 shrink-0"
-      />
+      <AppIcon />
       <p className="min-w-0 flex-1 text-sm leading-snug">
         {mode === "ios" ? <IosSteps /> : "Keep this app on your phone"}
       </p>
