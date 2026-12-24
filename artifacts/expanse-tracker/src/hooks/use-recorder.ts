@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
+import { createLiveCaptions } from "@workspace/api-client-react";
 import type { SpeechProblem } from "@/hooks/use-speech";
+import { startCaptions } from "@/lib/live-captions";
 
 export type Recording = { type: "audio/webm" | "audio/m4a" | "audio/ogg"; data: string };
 
@@ -36,14 +38,19 @@ interface Session {
   audio?: AudioContext;
   timer?: ReturnType<typeof setInterval>;
   frame?: number;
+  stopCaptions?: () => void;
   chunks: Blob[];
   peak: number;
 }
 
-/** Records the microphone. `ringRef` is an element that grows with the voice. */
+/**
+ * Records the microphone. `ringRef` is an element that grows with the voice, and
+ * `caption` is what was heard so far, or undefined when live captions aren't available.
+ */
 export function useRecorder(ringRef: RefObject<HTMLElement | null>, onFull: () => void) {
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [caption, setCaption] = useState<string>();
   const [problem, setProblem] = useState<SpeechProblem>();
   const active = useRef<Session | null>(null);
   const onFullRef = useRef(onFull);
@@ -52,6 +59,7 @@ export function useRecorder(ringRef: RefObject<HTMLElement | null>, onFull: () =
   /** Turns the microphone off. */
   const release = (session: Session) => {
     clearInterval(session.timer);
+    session.stopCaptions?.();
     if (session.frame) cancelAnimationFrame(session.frame);
     session.stream?.getTracks().forEach((track) => track.stop());
     void session.audio?.close().catch(() => {});
@@ -68,7 +76,8 @@ export function useRecorder(ringRef: RefObject<HTMLElement | null>, onFull: () =
     const audio = new AudioContext();
     session.audio = audio;
     const analyser = audio.createAnalyser();
-    audio.createMediaStreamSource(stream).connect(analyser);
+    const source = audio.createMediaStreamSource(stream);
+    source.connect(analyser);
     const samples = new Float32Array(analyser.fftSize);
     const measure = () => {
       analyser.getFloatTimeDomainData(samples);
@@ -78,12 +87,21 @@ export function useRecorder(ringRef: RefObject<HTMLElement | null>, onFull: () =
       session.frame = requestAnimationFrame(measure);
     };
     measure();
+    session.stopCaptions = startCaptions({
+      audio,
+      source,
+      getPass: (signal) => createLiveCaptions({ signal }),
+      onText: setCaption,
+      // Words already shown stay
+      onFail: () => setCaption((shown) => shown || undefined),
+    });
   };
 
   const start = async () => {
     cancel();
     setProblem(undefined);
     setSeconds(0);
+    setCaption("");
     const format = pickFormat();
     if (!format) {
       setProblem("unavailable");
@@ -117,7 +135,7 @@ export function useRecorder(ringRef: RefObject<HTMLElement | null>, onFull: () =
     try {
       watchLevel(session, session.stream);
     } catch {
-      /* The level is only feedback: recording works without it. */
+      /* The level and captions are only feedback: recording works without them. */
     }
     setRecording(true);
     const startedAt = Date.now();
@@ -161,5 +179,5 @@ export function useRecorder(ringRef: RefObject<HTMLElement | null>, onFull: () =
     [],
   );
 
-  return { recording, seconds, problem, start, finish, cancel };
+  return { recording, seconds, caption, problem, start, finish, cancel };
 }

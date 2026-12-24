@@ -110,6 +110,15 @@ export const ReadSpokenExpensesResponse = zod.object({
 
 
 /**
+ * @summary Get a one-time pass to caption speech while it is recorded
+ */
+export const CreateLiveCaptionsResponse = zod.object({
+  "token": zod.string(),
+  "model": zod.string()
+})
+
+
+/**
  * @summary Update an expense
  */
 

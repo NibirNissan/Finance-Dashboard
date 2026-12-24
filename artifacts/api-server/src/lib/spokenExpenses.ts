@@ -7,7 +7,9 @@ const API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models";
  */
 const AUDIO_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
 const TEXT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
-const TIMEOUT_MS = 20_000;
+/** Someone is waiting, so a slow model gives way to the next one sooner than the last does. */
+const TIMEOUT_MS = 12_000;
+const LAST_TIMEOUT_MS = 20_000;
 /** Longest text the form can hold. */
 const HEARD_MAX = 2000;
 
@@ -165,7 +167,7 @@ export function readReply(reply: unknown, { audio, categories, today }: SpokenIn
   return { heard: audio ? output.heard.trim().slice(0, HEARD_MAX) : "", items };
 }
 
-async function askModel(model: string, input: SpokenInput): Promise<SpokenReading> {
+async function askModel(model: string, input: SpokenInput, timeoutMs: number): Promise<SpokenReading> {
   const res = await fetch(`${API_ROOT}/${encodeURIComponent(model)}:generateContent`, {
     method: "POST",
     headers: {
@@ -173,7 +175,7 @@ async function askModel(model: string, input: SpokenInput): Promise<SpokenReadin
       "x-goog-api-key": process.env["GEMINI_API_KEY"] ?? "",
     },
     body: JSON.stringify(buildRequest(input)),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
@@ -192,7 +194,7 @@ export async function extractSpokenExpenses(
   let failure: unknown;
   for (const model of order) {
     try {
-      return await askModel(model, input);
+      return await askModel(model, input, model === order.at(-1) ? LAST_TIMEOUT_MS : TIMEOUT_MS);
     } catch (err) {
       failure = err;
       onModelFailed(err);

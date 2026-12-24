@@ -116,6 +116,11 @@ export interface SpokenExpenses {
   items: SpokenExpense[];
 }
 
+export interface LiveCaptions {
+  token: string;
+  model: string;
+}
+
 export interface CategoryTotal {
   category: string;
   total: number;

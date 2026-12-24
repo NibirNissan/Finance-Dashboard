@@ -4,6 +4,7 @@ import { db, expensesTable, categoriesTable } from "@workspace/db";
 import {
   CreateExpenseBody,
   CreateExpenseResponse,
+  CreateLiveCaptionsResponse,
   DeleteExpenseParams,
   GetExpenseHistoryQueryParams,
   GetExpenseHistoryResponse,
@@ -17,6 +18,7 @@ import {
   UpdateExpenseResponse,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/auth";
+import { createCaptionPass } from "../lib/liveCaptions";
 import { extractSpokenExpenses, isSpeechAiConfigured } from "../lib/spokenExpenses";
 
 const router: IRouter = Router();
@@ -68,20 +70,25 @@ router.post("/expenses", requireAuth, async (req, res): Promise<void> => {
 // Everyone shares one free AI quota, so one person can't use it all up.
 const SPEECH_LIMIT = 10;
 const SPEECH_WINDOW_MS = 60_000;
-const recentSpeech = new Map<number, number[]>();
 
-function overSpeechLimit(userId: number): boolean {
-  const now = Date.now();
-  for (const [id, times] of recentSpeech) {
-    const fresh = times.filter((time) => now - time < SPEECH_WINDOW_MS);
-    if (fresh.length > 0) recentSpeech.set(id, fresh);
-    else recentSpeech.delete(id);
-  }
-  const mine = recentSpeech.get(userId) ?? [];
-  if (mine.length >= SPEECH_LIMIT) return true;
-  recentSpeech.set(userId, [...mine, now]);
-  return false;
+function speechLimiter(): (userId: number) => boolean {
+  const recent = new Map<number, number[]>();
+  return (userId) => {
+    const now = Date.now();
+    for (const [id, times] of recent) {
+      const fresh = times.filter((time) => now - time < SPEECH_WINDOW_MS);
+      if (fresh.length > 0) recent.set(id, fresh);
+      else recent.delete(id);
+    }
+    const mine = recent.get(userId) ?? [];
+    if (mine.length >= SPEECH_LIMIT) return true;
+    recent.set(userId, [...mine, now]);
+    return false;
+  };
 }
+
+const overSpeechLimit = speechLimiter();
+const overCaptionLimit = speechLimiter();
 
 /** Only reads what was said. The person checks it, then saves through POST /expenses. */
 router.post("/expenses/from-speech", requireAuth, async (req, res): Promise<void> => {
@@ -110,6 +117,23 @@ router.post("/expenses/from-speech", requireAuth, async (req, res): Promise<void
     res.json(ReadSpokenExpensesResponse.parse(reading));
   } catch {
     // Each model's failure is already logged
+    res.status(502).json({ error: "The AI service failed" });
+  }
+});
+
+router.post("/expenses/live-captions", requireAuth, async (req, res): Promise<void> => {
+  if (!isSpeechAiConfigured()) {
+    res.status(503).json({ error: "No AI service is set up" });
+    return;
+  }
+  if (overCaptionLimit(req.localUser!.id)) {
+    res.status(429).json({ error: "Too many requests. Try again in a minute." });
+    return;
+  }
+  try {
+    res.json(CreateLiveCaptionsResponse.parse(await createCaptionPass()));
+  } catch (err) {
+    req.log.warn({ err }, "Live captions could not start");
     res.status(502).json({ error: "The AI service failed" });
   }
 });

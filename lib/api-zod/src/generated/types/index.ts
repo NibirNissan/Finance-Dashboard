@@ -15,6 +15,7 @@ export * from './expenseType';
 export * from './getExpenseHistoryParams';
 export * from './getMonthlySummaryParams';
 export * from './healthStatus';
+export * from './liveCaptions';
 export * from './monthlySummary';
 export * from './spokenExpense';
 export * from './spokenExpenses';

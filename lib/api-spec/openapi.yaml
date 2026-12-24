@@ -105,6 +105,36 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /expenses/live-captions:
+    post:
+      operationId: createLiveCaptions
+      tags: [expenses]
+      summary: Get a one-time pass to caption speech while it is recorded
+      responses:
+        "200":
+          description: The pass, for one short session with the captioning service
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveCaptions"
+        "429":
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: The AI service failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: No AI service is set up
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /expenses/{id}:
     patch:
       operationId: updateExpense
@@ -336,6 +366,14 @@ components:
           items:
             $ref: "#/components/schemas/SpokenExpense"
       required: [heard, items]
+    LiveCaptions:
+      type: object
+      properties:
+        token:
+          type: string
+        model:
+          type: string
+      required: [token, model]
     CategoryTotal:
       type: object
       properties:
