@@ -3,6 +3,7 @@ import { useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLocalUser } from "@/hooks/use-local-user";
 import { useToast } from "@/hooks/use-toast";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Check, Clock, Crown, Zap } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -33,7 +34,7 @@ const FREE_PLAN = {
 
 type ModalStep = "instructions" | "form";
 
-export default function Pricing() {
+export default function Pricing({ inShell = false }: { inShell?: boolean }) {
   const { isAuthenticated, user } = useLocalUser();
   const [, navigate] = useLocation();
   const { toast } = useToast();
@@ -124,27 +125,30 @@ export default function Pricing() {
   const isHighlighted = (plan: Plan) => plan === plans[plans.length - 1] && plans.length > 0;
 
   return (
-    <div className="min-h-screen bg-[#F5F0E8]">
-      {/* Header */}
-      <div className="border-b border-stone-200 bg-[#F5F0E8]/90 backdrop-blur sticky top-0 z-30 px-6 py-4 flex items-center justify-between">
-        <button onClick={() => navigate(isAuthenticated ? "/dashboard" : "/")} className="flex items-center gap-2 text-stone-500 hover:text-stone-900 transition-colors text-sm">
-          <ArrowLeft className="w-4 h-4" /> Back
-        </button>
-        <span className="font-semibold text-stone-900 tracking-tight">expanse · Pricing</span>
-        {!isAuthenticated ? (
-          <button onClick={() => navigate("/")} className="text-sm bg-stone-900 text-white px-3 py-1.5 rounded-lg hover:bg-stone-800 transition-colors">Sign in</button>
-        ) : <div className="w-16" />}
-      </div>
+    <div className={inShell ? "" : "min-h-screen bg-background"}>
+      {inShell ? (
+        <PageHeader eyebrow="Plans" title="Pricing" showAdd={false} />
+      ) : (
+        <div className="border-b border-border bg-background sticky top-0 z-30 px-6 py-4 flex items-center justify-between">
+          <button onClick={() => navigate(isAuthenticated ? "/dashboard" : "/")} className="flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors text-sm">
+            <ArrowLeft className="w-4 h-4" /> Back
+          </button>
+          <span className="font-semibold text-foreground tracking-tight">Expense Tracker · Pricing</span>
+          {!isAuthenticated ? (
+            <button onClick={() => navigate("/")} className="text-sm bg-primary text-primary-foreground px-3 py-1.5 rounded-lg hover:opacity-90 transition-colors">Sign in</button>
+          ) : <div className="w-16" />}
+        </div>
+      )}
 
-      <div className="max-w-5xl mx-auto px-6 py-16">
+      <div className="max-w-5xl mx-auto px-6 py-10 md:py-16">
         {/* Hero */}
         <div className="text-center mb-14">
           <div className="inline-flex items-center gap-2 bg-amber-100 text-amber-800 text-xs font-medium px-3 py-1.5 rounded-full border border-amber-200 mb-4">
             <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
             Simple, transparent pricing
           </div>
-          <h1 className="text-4xl font-serif font-bold text-stone-900 mb-3">Choose your plan</h1>
-          <p className="text-stone-500 max-w-md mx-auto">Start free, upgrade when you're ready. Pay via bKash or Nagad — no card required.</p>
+          <h1 className="text-4xl font-serif font-bold text-foreground mb-3">Choose your plan</h1>
+          <p className="text-muted-foreground max-w-md mx-auto">Start free, upgrade when you're ready. Pay via bKash or Nagad — no card required.</p>
           {isAuthenticated && currentPlan !== "free" && (
             <p className="mt-4 text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 inline-block px-4 py-2 rounded-full">
               ✓ You're on the <strong>{currentPlan}</strong> plan
@@ -161,7 +165,7 @@ export default function Pricing() {
 
         {/* Cards */}
         {isLoading ? (
-          <div className="text-center py-20 text-stone-400">Loading plans…</div>
+          <div className="text-center py-20 text-muted-foreground">Loading plans…</div>
         ) : (
           <div className={cn("grid gap-6 items-start", allPlans.length <= 3 ? "grid-cols-1 md:grid-cols-3" : "grid-cols-1 md:grid-cols-2 lg:grid-cols-4")}>
             {allPlans.map((plan, i) => {
@@ -174,7 +178,7 @@ export default function Pricing() {
               return (
                 <div key={plan.id} className={cn(
                   "relative rounded-2xl border p-7 flex flex-col gap-6 transition-shadow",
-                  highlighted ? "bg-stone-900 text-white border-stone-700 shadow-2xl scale-[1.02] md:-mt-2 md:-mb-2" : "bg-white border-stone-200 shadow-sm hover:shadow-md",
+                  highlighted ? "bg-sidebar text-sidebar-foreground border-sidebar-border shadow-2xl scale-[1.02] md:-mt-2 md:-mb-2" : "bg-card border-border shadow-sm hover:shadow-md",
                 )}>
                   {highlighted && (
                     <div className="absolute -top-3 left-1/2 -translate-x-1/2">
@@ -183,14 +187,14 @@ export default function Pricing() {
                   )}
 
                   <div>
-                    <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center mb-4", highlighted ? "bg-white/10" : "bg-stone-100")}>
-                      <Icon className={cn("w-5 h-5", highlighted ? "text-amber-400" : "text-stone-700")} />
+                    <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center mb-4", highlighted ? "bg-white/10" : "bg-muted")}>
+                      <Icon className={cn("w-5 h-5", highlighted ? "text-amber-400" : "text-foreground")} />
                     </div>
-                    <h2 className={cn("text-lg font-semibold mb-1", highlighted ? "text-white" : "text-stone-900")}>{plan.planName}</h2>
-                    <div className={cn("text-3xl font-bold", highlighted ? "text-white" : "text-stone-900")}>
+                    <h2 className={cn("text-lg font-semibold mb-1", highlighted ? "text-white" : "text-foreground")}>{plan.planName}</h2>
+                    <div className={cn("text-3xl font-bold", highlighted ? "text-white" : "text-foreground")}>
                       {isFree ? "Free" : `৳${plan.price}`}
                     </div>
-                    <div className={cn("text-xs mt-0.5", highlighted ? "text-white/50" : "text-stone-400")}>
+                    <div className={cn("text-xs mt-0.5", highlighted ? "text-white/50" : "text-muted-foreground")}>
                       {isFree ? "forever" : `per ${plan.durationInMonths === 1 ? "month" : `${plan.durationInMonths} months`}`}
                     </div>
                   </div>
@@ -199,7 +203,7 @@ export default function Pricing() {
                     {plan.features.map((f) => (
                       <li key={f} className="flex items-start gap-2.5 text-sm">
                         <Check className={cn("w-4 h-4 mt-0.5 flex-shrink-0", highlighted ? "text-amber-400" : "text-emerald-500")} />
-                        <span className={highlighted ? "text-white/80" : "text-stone-600"}>{f}</span>
+                        <span className={highlighted ? "text-white/80" : "text-muted-foreground"}>{f}</span>
                       </li>
                     ))}
                   </ul>
@@ -211,9 +215,9 @@ export default function Pricing() {
                       "w-full rounded-xl py-2.5 font-semibold",
                       highlighted ? "bg-amber-400 hover:bg-amber-300 text-stone-900"
                         : isCurrentPlan ? "bg-emerald-100 text-emerald-700 border border-emerald-200 cursor-default"
-                        : isFree ? "bg-stone-100 text-stone-400 cursor-default"
+                        : isFree ? "bg-muted text-muted-foreground cursor-default"
                         : hasPending ? "bg-amber-50 text-amber-600 border border-amber-200 cursor-default"
-                        : "bg-stone-900 hover:bg-stone-800 text-white",
+                        : "bg-primary hover:opacity-90 text-primary-foreground",
                     )}
                   >
                     {isCurrentPlan ? "Current plan ✓"
@@ -227,7 +231,7 @@ export default function Pricing() {
           </div>
         )}
 
-        <p className="text-center text-xs text-stone-400 mt-12">Pay via bKash or Nagad. Your subscription activates after manual verification by our team.</p>
+        <p className="text-center text-xs text-muted-foreground mt-12">Pay via bKash or Nagad. Your subscription activates after manual verification by our team.</p>
       </div>
 
       {/* Payment Modal */}

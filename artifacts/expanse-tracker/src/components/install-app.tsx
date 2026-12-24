@@ -78,11 +78,11 @@ export function InstallCard() {
   if (mode === "unavailable") return null;
 
   return (
-    <div className="bg-white rounded-2xl border border-stone-100 shadow-sm p-6 dark:bg-slate-800 dark:border-slate-700">
-      <h2 className="text-sm font-semibold text-stone-700 uppercase tracking-wide mb-2 flex items-center gap-2 dark:text-slate-300">
+    <div className="bg-card rounded-2xl border border-border shadow-sm p-6">
+      <h2 className="text-sm font-semibold text-foreground uppercase tracking-wide mb-2 flex items-center gap-2">
         <Smartphone className="w-4 h-4" /> Install app
       </h2>
-      <p className="text-sm text-stone-500 dark:text-slate-400">
+      <p className="text-sm text-muted-foreground">
         {mode === "ios" ? <IosSteps /> : "Open it from your home screen, like any other app."}
       </p>
       {mode === "prompt" && (
