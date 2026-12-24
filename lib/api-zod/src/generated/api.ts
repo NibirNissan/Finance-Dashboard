@@ -30,7 +30,7 @@ export const ListExpensesResponseItem = zod.object({
   "amount": zod.number(),
   "category": zod.string(),
   "date": zod.coerce.date(),
-  "type": zod.enum(["recurring", "one-time"]),
+  "type": zod.enum(['recurring', 'one-time']),
   "note": zod.string().max(listExpensesResponseNoteMax).nullish(),
   "createdAt": zod.coerce.date()
 })
@@ -44,6 +44,7 @@ export const createExpenseBodyTitleMax = 120;
 
 export const createExpenseBodyAmountExclusiveMin = 0;
 
+export const createExpenseBodyTypeDefault = `one-time`;
 export const createExpenseBodyNoteMax = 500;
 
 
@@ -53,7 +54,7 @@ export const CreateExpenseBody = zod.object({
   "amount": zod.number().gt(createExpenseBodyAmountExclusiveMin),
   "category": zod.string(),
   "date": zod.coerce.date(),
-  "type": zod.enum(["recurring", "one-time"]).optional().default("one-time"),
+  "type": zod.enum(['recurring', 'one-time']).default(createExpenseBodyTypeDefault),
   "note": zod.string().max(createExpenseBodyNoteMax).nullish()
 })
 
@@ -67,9 +68,37 @@ export const CreateExpenseResponse = zod.object({
   "amount": zod.number(),
   "category": zod.string(),
   "date": zod.coerce.date(),
-  "type": zod.enum(["recurring", "one-time"]),
+  "type": zod.enum(['recurring', 'one-time']),
   "note": zod.string().max(createExpenseResponseNoteMax).nullish(),
   "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Work out expenses from what someone said, without saving them
+ */
+export const readSpokenExpensesBodyTextMax = 2000;
+
+export const readSpokenExpensesBodyCategoriesItemMax = 120;
+
+export const readSpokenExpensesBodyCategoriesMax = 60;
+
+export const readSpokenExpensesBodyTodayRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ReadSpokenExpensesBody = zod.object({
+  "text": zod.string().min(1).max(readSpokenExpensesBodyTextMax),
+  "categories": zod.array(zod.string().max(readSpokenExpensesBodyCategoriesItemMax)).max(readSpokenExpensesBodyCategoriesMax).describe('The categories the person can pick from'),
+  "today": zod.string().regex(readSpokenExpensesBodyTodayRegExp).describe('Calendar day where the person is, as YYYY-MM-DD')
+})
+
+export const ReadSpokenExpensesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "title": zod.string(),
+  "amount": zod.number().nullable().describe('Null when no price was said'),
+  "category": zod.string().describe('One of the given categories, or empty when none fits'),
+  "day": zod.string().describe('Calendar day of the expense, as YYYY-MM-DD')
+}))
 })
 
 
@@ -87,6 +116,7 @@ export const updateExpenseBodyTitleMax = 120;
 
 export const updateExpenseBodyAmountExclusiveMin = 0;
 
+export const updateExpenseBodyTypeDefault = `one-time`;
 export const updateExpenseBodyNoteMax = 500;
 
 
@@ -96,7 +126,7 @@ export const UpdateExpenseBody = zod.object({
   "amount": zod.number().gt(updateExpenseBodyAmountExclusiveMin),
   "category": zod.string(),
   "date": zod.coerce.date(),
-  "type": zod.enum(["recurring", "one-time"]).optional().default("one-time"),
+  "type": zod.enum(['recurring', 'one-time']).default(updateExpenseBodyTypeDefault),
   "note": zod.string().max(updateExpenseBodyNoteMax).nullish()
 })
 
@@ -110,7 +140,7 @@ export const UpdateExpenseResponse = zod.object({
   "amount": zod.number(),
   "category": zod.string(),
   "date": zod.coerce.date(),
-  "type": zod.enum(["recurring", "one-time"]),
+  "type": zod.enum(['recurring', 'one-time']),
   "note": zod.string().max(updateExpenseResponseNoteMax).nullish(),
   "createdAt": zod.coerce.date()
 })
@@ -175,6 +205,8 @@ export const GetMonthlySummaryResponse = zod.object({
   "month": zod.string().regex(getMonthlySummaryResponseMonthRegExp),
   "total": zod.number(),
   "transactionCount": zod.number(),
+  "recurringTotal": zod.number(),
+  "oneTimeTotal": zod.number(),
   "byCategory": zod.array(zod.object({
   "category": zod.string(),
   "total": zod.number()

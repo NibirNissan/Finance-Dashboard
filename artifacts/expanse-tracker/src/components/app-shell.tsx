@@ -5,6 +5,7 @@ import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
 import {
   CircleDollarSign,
   LayoutDashboard,
+  Mic,
   Plus,
   ReceiptText,
   Repeat,
@@ -78,7 +79,7 @@ export function AppShell({ path, children }: { path: string; children: ReactNode
                   {children}
                 </div>
               </main>
-              {canAdd && <AddButton />}
+              {canAdd && <AddButtons />}
               <TabBar path={path} />
             </div>
           </ExpenseEditorProvider>
@@ -182,22 +183,32 @@ function TabBar({ path }: { path: string }) {
   );
 }
 
-/** Phones only: larger screens have the button in the page header. */
-function AddButton() {
-  const { openAdd } = useExpenseEditor();
+/** Phones only: larger screens have the buttons in the page header. */
+function AddButtons() {
+  const { openAdd, openVoice } = useExpenseEditor();
   const scrollingDown = useScrollingDown();
 
   return (
-    <button
-      onClick={() => openAdd()}
-      aria-label="Add expense"
-      data-testid="button-fab-add"
-      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-5 z-30 flex h-14 items-center rounded-full bg-primary px-4 font-semibold text-primary-foreground shadow-lg transition md:hidden"
-    >
-      <Plus size={24} />
-      <span className={`grid transition-[grid-template-columns,opacity] duration-300 ease-out ${scrollingDown ? "grid-cols-[0fr] opacity-0" : "grid-cols-[1fr] opacity-100"}`}>
-        <span className="overflow-hidden whitespace-nowrap"><span className="pl-2 pr-1.5">Add expense</span></span>
-      </span>
-    </button>
+    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-5 z-30 flex items-center gap-3 md:hidden">
+      <button
+        onClick={openVoice}
+        aria-label="Add by voice"
+        data-testid="button-fab-voice"
+        className="grid size-14 place-items-center rounded-full border bg-card text-foreground shadow-lg transition"
+      >
+        <Mic size={22} />
+      </button>
+      <button
+        onClick={() => openAdd()}
+        aria-label="Add expense"
+        data-testid="button-fab-add"
+        className="flex h-14 items-center rounded-full bg-primary px-4 font-semibold text-primary-foreground shadow-lg transition"
+      >
+        <Plus size={24} />
+        <span className={`grid transition-[grid-template-columns,opacity] duration-300 ease-out ${scrollingDown ? "grid-cols-[0fr] opacity-0" : "grid-cols-[1fr] opacity-100"}`}>
+          <span className="overflow-hidden whitespace-nowrap"><span className="pl-2 pr-1.5">Add expense</span></span>
+        </span>
+      </button>
+    </div>
   );
 }

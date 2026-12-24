@@ -63,6 +63,48 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /expenses/from-speech:
+    post:
+      operationId: readSpokenExpenses
+      tags: [expenses]
+      summary: Work out expenses from what someone said, without saving them
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SpokenExpensesInput"
+      responses:
+        "200":
+          description: The expenses found, for the person to check
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SpokenExpenses"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "429":
+          description: Too many requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: The AI service failed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "503":
+          description: No AI service is set up
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /expenses/{id}:
     patch:
       operationId: updateExpense
@@ -203,13 +245,16 @@ components:
         date:
           type: string
           format: date
+        type:
+          type: string
+          enum: [recurring, one-time]
         note:
           type: ["string", "null"]
           maxLength: 500
         createdAt:
           type: string
           format: date-time
-      required: [id, title, amount, category, date, createdAt]
+      required: [id, title, amount, category, date, type, createdAt]
     ExpenseInput:
       type: object
       properties:
@@ -226,10 +271,56 @@ components:
         date:
           type: string
           format: date
+        type:
+          type: string
+          enum: [recurring, one-time]
+          default: one-time
         note:
           type: ["string", "null"]
           maxLength: 500
       required: [title, amount, category, date]
+    SpokenExpensesInput:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        categories:
+          description: The categories the person can pick from
+          type: array
+          maxItems: 60
+          items:
+            type: string
+            maxLength: 120
+        today:
+          description: Calendar day where the person is, as YYYY-MM-DD
+          type: string
+          pattern: '^\d{4}-\d{2}-\d{2}$'
+      required: [text, categories, today]
+    SpokenExpense:
+      type: object
+      properties:
+        title:
+          type: string
+        amount:
+          description: Null when no price was said
+          type: ["number", "null"]
+        category:
+          description: One of the given categories, or empty when none fits
+          type: string
+        day:
+          description: Calendar day of the expense, as YYYY-MM-DD
+          type: string
+      required: [title, amount, category, day]
+    SpokenExpenses:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SpokenExpense"
+      required: [items]
     CategoryTotal:
       type: object
       properties:
@@ -250,11 +341,15 @@ components:
           format: double
         transactionCount:
           type: number
+        recurringTotal:
+          type: number
+        oneTimeTotal:
+          type: number
         byCategory:
           type: array
           items:
             $ref: "#/components/schemas/CategoryTotal"
-      required: [month, total, transactionCount, byCategory]
+      required: [month, total, transactionCount, recurringTotal, oneTimeTotal, byCategory]
     ErrorResponse:
       type: object
       properties:

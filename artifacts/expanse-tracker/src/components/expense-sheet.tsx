@@ -1,9 +1,7 @@
 import { useRef, useState } from "react";
-import type { FormEvent, ReactNode } from "react";
-import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { Drawer as DrawerPrimitive } from "vaul";
-import { CalendarDays, Check, ChevronDown, X } from "lucide-react";
-import { useIsMobile } from "@/hooks/use-mobile";
+import type { FormEvent } from "react";
+import { CalendarDays, Check, ChevronDown } from "lucide-react";
+import { AppSheet } from "@/components/app-sheet";
 import {
   NOTE_MAX,
   TITLE_MAX,
@@ -34,75 +32,24 @@ interface ExpenseSheetProps {
   onSave: (draft: ExpenseDraft) => void;
 }
 
-/** Bottom sheet on phones (drag down to close), centred dialog on larger screens. */
 export function ExpenseSheet(props: ExpenseSheetProps) {
   const { open, onOpenChange, formKey, isEditing } = props;
-  const isMobile = useIsMobile();
   const amountRef = useRef<HTMLInputElement>(null);
-  const title = isEditing ? "Edit expense" : "Add expense";
-  // Focusing during the opening tap is what lets phones raise the keypad.
-  const focusAmount = (event: Event) => {
-    event.preventDefault();
-    amountRef.current?.focus();
-  };
-  const form = <ExpenseForm key={formKey} {...props} amountRef={amountRef} />;
-
-  if (isMobile) {
-    return (
-      <DrawerPrimitive.Root open={open} onOpenChange={onOpenChange} autoFocus>
-        <DrawerPrimitive.Portal>
-          <DrawerPrimitive.Overlay className="fixed inset-0 z-40 bg-[#0c1a28]/50" />
-          <DrawerPrimitive.Content
-            aria-describedby={undefined}
-            onOpenAutoFocus={focusAmount}
-            className="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-3xl border-t bg-card outline-none"
-          >
-            <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-border" />
-            <SheetHeader
-              title={<DrawerPrimitive.Title className="font-serif text-2xl">{title}</DrawerPrimitive.Title>}
-              onClose={() => onOpenChange(false)}
-            />
-            {form}
-          </DrawerPrimitive.Content>
-        </DrawerPrimitive.Portal>
-      </DrawerPrimitive.Root>
-    );
-  }
 
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-[#0c1a28]/50 duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
-        <DialogPrimitive.Content
-          aria-describedby={undefined}
-          onOpenAutoFocus={focusAmount}
-          className="fixed left-1/2 top-1/2 z-50 flex max-h-[92dvh] w-full max-w-md -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border bg-card shadow-lg outline-none duration-200 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95"
-        >
-          <SheetHeader
-            title={<DialogPrimitive.Title className="font-serif text-2xl">{title}</DialogPrimitive.Title>}
-            onClose={() => onOpenChange(false)}
-          />
-          {form}
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
-  );
-}
-
-function SheetHeader({ title, onClose }: { title: ReactNode; onClose: () => void }) {
-  return (
-    <div className="flex shrink-0 items-center justify-between pl-5 pr-3 pt-2 md:pt-4">
-      {title}
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Close"
-        data-testid="button-close-form"
-        className="grid size-11 place-items-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
-      >
-        <X size={18} />
-      </button>
-    </div>
+    <AppSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={isEditing ? "Edit expense" : "Add expense"}
+      closeTestId="button-close-form"
+      // Focusing during the opening tap is what lets phones raise the keypad.
+      onOpenAutoFocus={(event) => {
+        event.preventDefault();
+        amountRef.current?.focus();
+      }}
+    >
+      <ExpenseForm key={formKey} {...props} amountRef={amountRef} />
+    </AppSheet>
   );
 }
 

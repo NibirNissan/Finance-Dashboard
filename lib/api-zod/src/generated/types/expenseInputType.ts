@@ -8,7 +8,7 @@
 
 export type ExpenseInputType = typeof ExpenseInputType[keyof typeof ExpenseInputType];
 
-// eslint-disable-next-line @typescript-eslint/no-redeclare
+
 export const ExpenseInputType = {
   recurring: 'recurring',
   'one-time': 'one-time',

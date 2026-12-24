@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "wouter";
-import { Moon, Plus, RefreshCw, Sun } from "lucide-react";
+import { Mic, Moon, Plus, RefreshCw, Sun } from "lucide-react";
 import { useShellTheme } from "@/components/app-shell";
 import { useExpenseEditor } from "@/components/expense-editor";
 import { useLocalUser } from "@/hooks/use-local-user";
@@ -19,7 +19,7 @@ export function PageHeader({
 }) {
   const { user } = useLocalUser();
   const { dark, toggleTheme } = useShellTheme();
-  const { openAdd, refresh } = useExpenseEditor();
+  const { openAdd, openVoice, refresh } = useExpenseEditor();
   const themeLabel = dark ? "Switch to light mode" : "Switch to dark mode";
 
   return (
@@ -56,6 +56,13 @@ export function PageHeader({
                 className="hidden rounded-full border bg-card p-2.5 text-muted-foreground transition hover:-rotate-12 hover:text-foreground sm:block"
               >
                 <RefreshCw size={17} />
+              </button>
+              <button
+                onClick={openVoice}
+                data-testid="button-voice-add"
+                className="hidden items-center gap-2 rounded-lg border bg-card px-4 py-2.5 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5 md:flex"
+              >
+                <Mic size={17} /> Speak
               </button>
               <button
                 onClick={() => openAdd()}

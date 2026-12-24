@@ -123,7 +123,7 @@ bg-amber-50 border-b border-amber-200 px-6 py-3 text-sm text-amber-800 text-cent
 - **Changing page:** the app shell stays mounted, the sidebar highlight slides to the chosen item and the page fades up (`.page-enter`). Every page opens at the top; choosing the current page glides back up.
 - **Press / error:** every button scales to `.96` when pressed; a refused save shakes the missing field.
 - All motion is switched off under `prefers-reduced-motion`.
-- No infinite animations except: landing page slideshow auto-play, announcement badge pulse dot.
+- No infinite animations except: landing page slideshow auto-play, announcement badge pulse dot, the ring around the microphone while it is listening (`.voice-ring`).
 
 ## Landing Page
 

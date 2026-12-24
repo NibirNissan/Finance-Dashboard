@@ -10,11 +10,14 @@ import {
   GetMonthlySummaryQueryParams,
   GetMonthlySummaryResponse,
   ListExpensesResponse,
+  ReadSpokenExpensesBody,
+  ReadSpokenExpensesResponse,
   UpdateExpenseBody,
   UpdateExpenseParams,
   UpdateExpenseResponse,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/auth";
+import { extractSpokenExpenses, isSpeechAiConfigured } from "../lib/spokenExpenses";
 
 const router: IRouter = Router();
 
@@ -60,6 +63,49 @@ router.post("/expenses", requireAuth, async (req, res): Promise<void> => {
     .returning();
 
   res.status(201).json(CreateExpenseResponse.parse(expense));
+});
+
+// Everyone shares one free AI quota, so one person can't use it all up.
+const SPEECH_LIMIT = 10;
+const SPEECH_WINDOW_MS = 60_000;
+const recentSpeech = new Map<number, number[]>();
+
+function overSpeechLimit(userId: number): boolean {
+  const now = Date.now();
+  for (const [id, times] of recentSpeech) {
+    const fresh = times.filter((time) => now - time < SPEECH_WINDOW_MS);
+    if (fresh.length > 0) recentSpeech.set(id, fresh);
+    else recentSpeech.delete(id);
+  }
+  const mine = recentSpeech.get(userId) ?? [];
+  if (mine.length >= SPEECH_LIMIT) return true;
+  recentSpeech.set(userId, [...mine, now]);
+  return false;
+}
+
+/** Only reads what was said. The person checks it, then saves through POST /expenses. */
+router.post("/expenses/from-speech", requireAuth, async (req, res): Promise<void> => {
+  const parsed = ReadSpokenExpensesBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  if (!isSpeechAiConfigured()) {
+    res.status(503).json({ error: "No AI service is set up" });
+    return;
+  }
+  if (overSpeechLimit(req.localUser!.id)) {
+    res.status(429).json({ error: "Too many requests. Try again in a minute." });
+    return;
+  }
+
+  try {
+    const items = await extractSpokenExpenses(parsed.data);
+    res.json(ReadSpokenExpensesResponse.parse({ items }));
+  } catch (err) {
+    req.log.error({ err }, "Reading spoken expenses failed");
+    res.status(502).json({ error: "The AI service failed" });
+  }
 });
 
 router.patch("/expenses/:id", requireAuth, async (req, res): Promise<void> => {

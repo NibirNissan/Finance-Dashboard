@@ -102,6 +102,9 @@
 .pop { animation: pop .25s ease-out; }
 @keyframes row-new { from { background-color: hsl(var(--accent) / .35); } to { background-color: transparent; } }
 .row-new { animation: row-new 1.8s ease-out; }
+/* Runs only while the microphone is on, so it is clear the app is listening */
+@keyframes voice-ring { from { transform: scale(.8); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
+.voice-ring { animation: voice-ring 1.4s ease-out infinite; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) {
