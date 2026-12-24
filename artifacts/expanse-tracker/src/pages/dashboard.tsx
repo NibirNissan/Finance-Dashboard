@@ -270,7 +270,7 @@ export default function Dashboard() {
         </PageHeader>
          <div className="mx-auto max-w-[1240px] px-4 pb-28 pt-5 sm:px-5 sm:pt-7 md:px-10 md:py-10">
           <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
-             <section className="relative overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground shadow-lg sm:p-6 md:p-8 rise">
+             <section className="feature-card relative overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground shadow-lg sm:p-6 md:p-8 rise">
               <div className="absolute -right-10 -top-16 size-64 rounded-full border-[28px] border-accent/20" />
               <div className="absolute -bottom-24 right-28 size-56 rounded-full border border-sidebar-primary/20" />
               <div className="relative">

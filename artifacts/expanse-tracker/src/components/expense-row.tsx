@@ -2,7 +2,7 @@ import { m } from "framer-motion";
 import { Pencil, Trash2 } from "lucide-react";
 import type { Expense } from "@workspace/api-client-react";
 import { useExpenseEditor } from "@/components/expense-editor";
-import { money, prettyDate } from "@/lib/expense-format";
+import { categoryTint, money, prettyDate } from "@/lib/expense-format";
 
 /** One ledger line. Key it with `rowKeyOf(expense.id)` so it stays put while saving. */
 export function ExpenseRow({ expense }: { expense: Expense }) {
@@ -21,7 +21,7 @@ export function ExpenseRow({ expense }: { expense: Expense }) {
       className="overflow-hidden border-b last:border-0"
     >
       <div onAnimationEnd={() => highlighted.current.add(rowKey)} data-testid={`row-expense-${expense.id}`} className={`group flex items-center gap-3 px-4 py-4 transition-colors hover:bg-muted/50 md:px-6 ${isNew ? "row-new" : ""}`}>
-        <div className="grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold" style={{ backgroundColor: `${color}18`, color: `color-mix(in srgb, ${color} 60%, hsl(var(--foreground)))` }}>
+        <div className="grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold" style={{ backgroundColor: categoryTint(color), color: `color-mix(in srgb, ${color} 60%, hsl(var(--foreground)))` }}>
           {expense.title.slice(0, 1).toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">

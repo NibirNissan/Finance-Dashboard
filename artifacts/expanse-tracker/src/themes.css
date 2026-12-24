@@ -1,0 +1,101 @@
+/*
+ * Premium themes. Both sit on top of .dark, so `dark:` utilities still apply.
+ * Most of the look comes from tokens; the rules under each set cover what tokens can't.
+ * Rules here are outside any layer, so they win over utilities.
+ */
+
+/* ── Ember: black cards on charcoal, one hot orange ─────────────────────────── */
+.dark.theme-ember {
+  color-scheme: dark; --overlay: rgb(0 0 0 / .65);
+  --background: 0 0% 5%; --foreground: 0 0% 98%; --border: 0 0% 15%;
+  --card: 0 0% 0%; --card-foreground: 0 0% 98%; --card-border: 0 0% 15%;
+  --primary: 21 96% 52%; --primary-foreground: 20 80% 5%;
+  --secondary: 0 0% 12%; --secondary-foreground: 0 0% 98%;
+  --muted: 0 0% 12%; --muted-foreground: 0 0% 65%;
+  --accent: 21 96% 52%; --accent-foreground: 20 80% 5%;
+  --destructive: 0 84% 62%; --destructive-foreground: 0 0% 5%;
+  --input: 0 0% 15%; --ring: 21 96% 52%;
+  --sidebar: 220 30% 3%; --sidebar-foreground: 0 0% 96%; --sidebar-border: 0 0% 15%;
+  --sidebar-primary: 21 96% 52%; --sidebar-primary-foreground: 20 80% 5%;
+  --sidebar-accent: 20 72% 12%; --sidebar-accent-foreground: 0 0% 98%; --sidebar-ring: 21 96% 52%;
+  --app-font-sans: 'Hanken Grotesk', sans-serif;
+  --app-font-serif: 'Hanken Grotesk', sans-serif;
+  --app-font-mono: 'Hanken Grotesk', sans-serif;
+  --category-1: #f0600a; --category-2: #3987e5; --category-3: #199e70;
+  --category-4: #c98500; --category-5: #d55181; --category-6: #9085e9;
+  --color-amber-400: #fa6410; --color-amber-500: #fa6410;
+  --color-slate-600: #333; --color-slate-700: #1f1f1f; --color-slate-800: #0a0a0a;
+}
+.theme-ember .app-sidebar { border-right: 1px solid hsl(var(--sidebar-border)); }
+.theme-ember .app-sidebar a[aria-current] { color: hsl(var(--sidebar-primary)); }
+.theme-ember .feature-card {
+  --primary-foreground: 0 0% 100%;
+  border: 1px solid hsl(20 60% 18%);
+  background: radial-gradient(90% 130% at 100% 0%, hsl(19 95% 40% / .75), hsl(18 90% 22% / .5) 42%, transparent 75%), #000;
+}
+
+/* ── Orchid: near-black panels floating on plum haze, soft pink light ───────── */
+.dark.theme-orchid {
+  color-scheme: dark; --overlay: rgb(0 0 0 / .65);
+  --background: 295 13% 13%; --foreground: 300 20% 97%; --border: 295 9% 24%;
+  --card: 285 18% 5%; --card-foreground: 300 20% 97%; --card-border: 295 9% 24%;
+  --primary: 311 52% 80%; --primary-foreground: 300 40% 11%;
+  --secondary: 290 12% 15%; --secondary-foreground: 300 20% 97%;
+  --muted: 290 12% 15%; --muted-foreground: 300 10% 74%;
+  --accent: 311 52% 80%; --accent-foreground: 300 40% 11%;
+  --destructive: 350 85% 70%; --destructive-foreground: 300 40% 8%;
+  --input: 295 9% 24%; --ring: 311 52% 80%;
+  --sidebar: 285 18% 5%; --sidebar-foreground: 300 20% 97%; --sidebar-border: 295 9% 22%;
+  --sidebar-primary: 311 52% 80%; --sidebar-primary-foreground: 300 40% 11%;
+  --sidebar-accent: 290 12% 15%; --sidebar-accent-foreground: 300 20% 97%; --sidebar-ring: 311 52% 80%;
+  --app-font-sans: 'Outfit', sans-serif;
+  --app-font-serif: 'Outfit', sans-serif;
+  --app-font-mono: 'Outfit', sans-serif;
+  --radius: 1.25rem; --radius-2xl: 1.375rem;
+  --category-1: #d46cb4; --category-2: #2f9d86; --category-3: #9a6ad6;
+  --category-4: #c08436; --category-5: #5b86dc; --category-6: #c4506a;
+  --color-amber-400: #e7b1dd; --color-amber-500: #e7b1dd;
+  --color-slate-600: #433a44; --color-slate-700: #292229; --color-slate-800: #120e13;
+}
+/* Fixed layer rather than background-attachment, which phones repaint badly */
+.theme-orchid .app-canvas { background: none; }
+.theme-orchid .app-canvas::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(70% 60% at 62% 0%, #5c4a5c, transparent 100%),
+    radial-gradient(45% 55% at 100% 70%, #452b43, transparent 100%),
+    linear-gradient(#2e252f, #171218);
+}
+.theme-orchid .app-canvas header { border-color: transparent; }
+.theme-orchid .app-sidebar {
+  inset-block: .875rem; left: .875rem; width: 224px; padding-inline: 1.125rem;
+  border: 1px solid hsl(var(--sidebar-border)); border-radius: 1.5rem;
+}
+/* The soft light is enough here; the rings would sit on top of it */
+.theme-orchid .feature-card > .absolute { display: none; }
+.theme-orchid .nav-highlight { background: linear-gradient(90deg, #87668a, #87668a00); }
+.theme-orchid .feature-card {
+  --primary-foreground: 300 20% 98%;
+  border: 1px solid hsl(300 14% 32%);
+  background:
+    radial-gradient(38% 120% at 78% 0%, #b48bb3cc, transparent 100%),
+    radial-gradient(60% 90% at 100% 100%, #6d4a6e, transparent 100%),
+    #0f0b10;
+}
+
+/* ── Shared by both ─────────────────────────────────────────────────────────── */
+:is(.theme-ember, .theme-orchid) .font-serif { font-weight: 600; letter-spacing: -.02em; }
+.theme-orchid .font-serif { font-weight: 500; }
+:is(.theme-ember, .theme-orchid) .font-mono { font-variant-numeric: tabular-nums; letter-spacing: -.015em; }
+:is(.theme-ember, .theme-orchid) .feature-card .font-mono { font-weight: 600; letter-spacing: -.035em; }
+/* Outfit's fixed-width zeros touch each other */
+.theme-orchid .font-mono { font-variant-numeric: normal; }
+.theme-orchid .feature-card .font-mono { letter-spacing: -.01em; }
+/* These typefaces run wider than the serif the sidebar was sized for */
+:is(.theme-ember, .theme-orchid) .app-sidebar .font-serif { font-size: 1.1875rem; }
+/* The highlight is a filled shape in these themes, so it needs no marker */
+:is(.theme-ember, .theme-orchid) .nav-highlight > span { display: none; }
+/* Pale badges, such as the one on the pricing page, take the theme's color instead */
+:is(.theme-ember, .theme-orchid) .bg-amber-100 {
+  border-color: hsl(var(--primary) / .35); background: hsl(var(--primary) / .14); color: hsl(var(--primary));
+}

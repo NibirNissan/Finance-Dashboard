@@ -1,7 +1,15 @@
 import { localDay } from "@/lib/expense-draft";
 
-const CATEGORY_PALETTE = ["#42647b", "#c49435", "#bf6654", "#5c7a5e", "#7b5c78", "#7b6e5c"];
-const KNOWN_COLORS: Record<string, string> = { Utilities: "#42647b", Bazar: "#c49435", "One-Time": "#bf6654" };
+// Set per theme in index.css and themes.css
+const CATEGORY_PALETTE = [1, 2, 3, 4, 5, 6].map((slot) => `var(--category-${slot})`);
+const KNOWN_COLORS: Record<string, string> = {
+  Utilities: CATEGORY_PALETTE[0],
+  Bazar: CATEGORY_PALETTE[1],
+  "One-Time": CATEGORY_PALETTE[2],
+};
+
+/** A faint wash of a category color, to sit behind its letter. */
+export const categoryTint = (color: string) => `color-mix(in srgb, ${color} 9.4%, transparent)`;
 
 export function getCategoryColor(name: string, index: number): string {
   return KNOWN_COLORS[name] ?? CATEGORY_PALETTE[index % CATEGORY_PALETTE.length];

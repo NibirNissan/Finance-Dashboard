@@ -1,4 +1,3 @@
-import { createContext, useContext } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { Link } from "wouter";
 import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
@@ -18,7 +17,6 @@ import { AppIcon } from "@/components/app-icon";
 import { ExpenseEditorProvider, useExpenseEditor } from "@/components/expense-editor";
 import { useLocalUser } from "@/hooks/use-local-user";
 import { useScrollingDown } from "@/hooks/use-scrolling-down";
-import { useTheme } from "@/hooks/use-theme";
 
 interface NavItem {
   path: string;
@@ -43,14 +41,6 @@ const ADMIN_ITEM: NavItem = { path: "/admin", label: "Admin Panel", icon: Shield
 /** h-11 rows with a gap-1 between them. */
 const NAV_ROW_PX = 48;
 
-const ThemeContext = createContext<ReturnType<typeof useTheme> | null>(null);
-
-export function useShellTheme() {
-  const theme = useContext(ThemeContext);
-  if (!theme) throw new Error("useShellTheme needs an AppShell above it");
-  return theme;
-}
-
 /** The page is already open, so choosing it again glides back to its top. */
 const backToTop = (event: MouseEvent) => {
   if (event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -64,28 +54,25 @@ const backToTop = (event: MouseEvent) => {
  * is what lets the sidebar highlight slide and the content fade in.
  */
 export function AppShell({ path, children }: { path: string; children: ReactNode }) {
-  const theme = useTheme();
   const canAdd = NAV_ITEMS.some((item) => item.path === path && item.canAdd);
 
   return (
-    <ThemeContext.Provider value={theme}>
-      <LazyMotion features={domAnimation} strict>
-        <MotionConfig reducedMotion="user">
-          <ExpenseEditorProvider shortcut={canAdd}>
-            <div className="grain min-h-[100dvh] bg-background">
-              <Sidebar path={path} />
-              <main className="pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:ml-[238px] md:pb-0">
-                <div key={path} className="page-enter">
-                  {children}
-                </div>
-              </main>
-              {canAdd && <AddButtons />}
-              <TabBar path={path} />
-            </div>
-          </ExpenseEditorProvider>
-        </MotionConfig>
-      </LazyMotion>
-    </ThemeContext.Provider>
+    <LazyMotion features={domAnimation} strict>
+      <MotionConfig reducedMotion="user">
+        <ExpenseEditorProvider shortcut={canAdd}>
+          <div className="app-canvas grain min-h-[100dvh] bg-background">
+            <Sidebar path={path} />
+            <main className="pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:ml-[238px] md:pb-0">
+              <div key={path} className="page-enter">
+                {children}
+              </div>
+            </main>
+            {canAdd && <AddButtons />}
+            <TabBar path={path} />
+          </div>
+        </ExpenseEditorProvider>
+      </MotionConfig>
+    </LazyMotion>
   );
 }
 
@@ -95,7 +82,7 @@ function Sidebar({ path }: { path: string }) {
   const activeIndex = items.findIndex((item) => item.path === path);
 
   return (
-    <aside className="no-scrollbar fixed inset-y-0 left-0 z-10 hidden w-[238px] flex-col overflow-y-auto bg-sidebar px-6 py-7 text-sidebar-foreground md:flex">
+    <aside className="app-sidebar no-scrollbar fixed inset-y-0 left-0 z-10 hidden w-[238px] flex-col overflow-y-auto bg-sidebar px-6 py-7 text-sidebar-foreground md:flex">
       <div className="flex items-center gap-2.5">
         <AppIcon />
         <span className="whitespace-nowrap font-serif text-[23px] tracking-tight">Expense Tracker</span>
@@ -107,7 +94,7 @@ function Sidebar({ path }: { path: string }) {
         <span
           aria-hidden
           data-testid="nav-highlight"
-          className="absolute inset-x-0 top-0 h-11 rounded-lg bg-sidebar-accent transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]"
+          className="nav-highlight absolute inset-x-0 top-0 h-11 rounded-lg bg-sidebar-accent transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]"
           style={{ transform: `translateY(${Math.max(activeIndex, 0) * NAV_ROW_PX}px)`, opacity: activeIndex < 0 ? 0 : 1 }}
         >
           <span className="absolute inset-y-3 left-0 w-[3px] rounded-full bg-sidebar-primary" />

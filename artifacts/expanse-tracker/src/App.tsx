@@ -31,6 +31,7 @@ import Pricing from "@/pages/pricing";
 import Admin from "@/pages/admin";
 import Onboarding from "@/pages/onboarding";
 import { useLocalUser } from "@/hooks/use-local-user";
+import { ThemeProvider } from "@/hooks/use-theme";
 
 // ── Clerk config (copy verbatim — resolved at runtime from hostname) ──────────
 const clerkPubKey = publishableKeyFromHost(
@@ -264,11 +265,13 @@ function Router() {
 
   if (Page) {
     return (
-      <PrivateRoute>
-        <AppShell path={path}>
-          <Page />
-        </AppShell>
-      </PrivateRoute>
+      <ThemeProvider>
+        <PrivateRoute>
+          <AppShell path={path}>
+            <Page />
+          </AppShell>
+        </PrivateRoute>
+      </ThemeProvider>
     );
   }
 
