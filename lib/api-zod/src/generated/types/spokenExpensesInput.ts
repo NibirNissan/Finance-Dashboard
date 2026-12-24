@@ -5,13 +5,15 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { SpokenExpensesInputAudio } from './spokenExpensesInputAudio';
 
+/**
+ * A recording, text, or both when the recording adds to the text
+ */
 export interface SpokenExpensesInput {
-  /**
-     * @minLength 1
-     * @maxLength 2000
-     */
-  text: string;
+  /** @maxLength 2000 */
+  text?: string;
+  audio?: SpokenExpensesInputAudio;
   /**
      * The categories the person can pick from
      * @maxItems 60

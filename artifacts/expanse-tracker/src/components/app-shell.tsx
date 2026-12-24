@@ -189,24 +189,25 @@ function AddButtons() {
   const scrollingDown = useScrollingDown();
 
   return (
-    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-5 z-30 flex items-center gap-3 md:hidden">
+    <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 items-stretch rounded-full bg-primary p-1 font-semibold text-primary-foreground shadow-lg md:hidden">
       <button
         onClick={openVoice}
         aria-label="Add by voice"
         data-testid="button-fab-voice"
-        className="grid size-14 place-items-center rounded-full border bg-card text-foreground shadow-lg transition"
+        className="grid w-12 place-items-center rounded-full transition"
       >
         <Mic size={22} />
       </button>
+      <span aria-hidden className="my-3 w-px bg-primary-foreground/25" />
       <button
         onClick={() => openAdd()}
         aria-label="Add expense"
         data-testid="button-fab-add"
-        className="flex h-14 items-center rounded-full bg-primary px-4 font-semibold text-primary-foreground shadow-lg transition"
+        className="flex min-w-12 items-center justify-center rounded-full px-3 transition"
       >
         <Plus size={24} />
         <span className={`grid transition-[grid-template-columns,opacity] duration-300 ease-out ${scrollingDown ? "grid-cols-[0fr] opacity-0" : "grid-cols-[1fr] opacity-100"}`}>
-          <span className="overflow-hidden whitespace-nowrap"><span className="pl-2 pr-1.5">Add expense</span></span>
+          <span className="overflow-hidden whitespace-nowrap"><span className="pl-1.5 pr-1.5">Add</span></span>
         </span>
       </button>
     </div>

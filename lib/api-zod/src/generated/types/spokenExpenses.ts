@@ -8,5 +8,7 @@
 import type { SpokenExpense } from './spokenExpense';
 
 export interface SpokenExpenses {
+  /** The words in the recording, empty when none were sent or heard */
+  heard: string;
   items: SpokenExpense[];
 }
