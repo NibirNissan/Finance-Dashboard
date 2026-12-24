@@ -32,6 +32,7 @@ import {
   X,
 } from "lucide-react";
 import { AnimatedMoney } from "@/components/animated-money";
+import { APP_ICON_URL } from "@/components/app-icon";
 import { useExpenseEditor } from "@/components/expense-editor";
 import { ExpenseRow } from "@/components/expense-row";
 import { PageHeader } from "@/components/page-header";
@@ -136,6 +137,11 @@ export default function Dashboard() {
       import("jspdf"),
       import("jspdf-autotable"),
     ]);
+    const icon = new Image();
+    icon.src = APP_ICON_URL;
+    // The report is still worth downloading if the icon can't load
+    const hasIcon = await icon.decode().then(() => true, () => false);
+    const titleX = hasIcon ? 114 : 42;
     const doc = new jsPDF({ unit: "pt", format: "a4" });
     const pageWidth = doc.internal.pageSize.getWidth();
     doc.setFillColor(33, 53, 73);
@@ -143,10 +149,11 @@ export default function Dashboard() {
     doc.setTextColor(250, 248, 242);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(26);
-    doc.text("Expense Tracker", 42, 52);
+    if (hasIcon) doc.addImage(icon, "PNG", 42, 28, 58, 58, undefined, "FAST");
+    doc.text("Expense Tracker", titleX, 52);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(11);
-    doc.text("Monthly spending report", 42, 76);
+    doc.text("Monthly spending report", titleX, 76);
     doc.text(monthLabel(selectedMonth), pageWidth - 42, 76, { align: "right" });
     doc.setTextColor(33, 53, 73);
     doc.setFont("helvetica", "bold");

@@ -3,7 +3,6 @@ import type { MouseEvent, ReactNode } from "react";
 import { Link } from "wouter";
 import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
 import {
-  CircleDollarSign,
   LayoutDashboard,
   Mic,
   Plus,
@@ -15,6 +14,7 @@ import {
   User,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { AppIcon } from "@/components/app-icon";
 import { ExpenseEditorProvider, useExpenseEditor } from "@/components/expense-editor";
 import { useLocalUser } from "@/hooks/use-local-user";
 import { useScrollingDown } from "@/hooks/use-scrolling-down";
@@ -97,9 +97,7 @@ function Sidebar({ path }: { path: string }) {
   return (
     <aside className="no-scrollbar fixed inset-y-0 left-0 z-10 hidden w-[238px] flex-col overflow-y-auto bg-sidebar px-6 py-7 text-sidebar-foreground md:flex">
       <div className="flex items-center gap-2.5">
-        <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-          <CircleDollarSign size={19} />
-        </div>
+        <AppIcon />
         <span className="whitespace-nowrap font-serif text-[23px] tracking-tight">Expense Tracker</span>
       </div>
       <div className="mt-12 text-[10px] font-semibold uppercase tracking-[.18em] text-sidebar-foreground/45">
