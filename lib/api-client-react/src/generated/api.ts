@@ -26,6 +26,7 @@ import type {
   GetExpenseHistoryParams,
   GetMonthlySummaryParams,
   HealthStatus,
+  LiveCaptions,
   MonthlySummary,
   SpokenExpenses,
   SpokenExpensesInput
@@ -353,6 +354,77 @@ export const useReadSpokenExpenses = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getReadSpokenExpensesMutationOptions(options));
+    }
+
+export const getCreateLiveCaptionsUrl = () => {
+
+
+
+
+  return `/api/expenses/live-captions`
+}
+
+/**
+ * @summary Get a one-time pass to caption speech while it is recorded
+ */
+export const createLiveCaptions = async ( options?: Parameters<typeof customFetch>[1]): Promise<LiveCaptions> => {
+
+  return customFetch<LiveCaptions>(getCreateLiveCaptionsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateLiveCaptionsMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLiveCaptions>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createLiveCaptions>>, TError,void, TContext> => {
+
+const mutationKey = ['createLiveCaptions'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createLiveCaptions>>, void> = () => {
+
+
+          return  createLiveCaptions(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateLiveCaptionsMutationResult = NonNullable<Awaited<ReturnType<typeof createLiveCaptions>>>
+
+    export type CreateLiveCaptionsMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Get a one-time pass to caption speech while it is recorded
+ */
+export const useCreateLiveCaptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLiveCaptions>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createLiveCaptions>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreateLiveCaptionsMutationOptions(options));
     }
 
 export const getUpdateExpenseUrl = (id: number,) => {

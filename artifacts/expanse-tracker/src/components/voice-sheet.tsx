@@ -218,6 +218,8 @@ function SayStep({
     void read(unread);
   };
 
+  /** The words appear here while they are said, and stay until the AI has read them. */
+  const showCaption = recorder.recording ? recorder.caption !== undefined : reading && !!recorder.caption && !text;
   const message = problem ? PROBLEM_TEXT[problem] : notice;
   const clock = `${Math.floor(recorder.seconds / 60)}:${String(recorder.seconds % 60).padStart(2, "0")}`;
 
@@ -275,8 +277,19 @@ function SayStep({
           </div>
         </div>
 
+        {/* Bottom-anchored, so the newest words stay in view */}
+        {showCaption && (
+          <div
+            data-testid="text-voice-caption"
+            className="flex max-h-32 min-h-20 flex-col-reverse overflow-y-auto rounded-xl bg-muted px-3.5 py-2.5"
+          >
+            <p className={`mb-auto text-base ${recorder.caption ? "" : "text-muted-foreground"}`}>
+              {recorder.caption || "Your words appear here as you speak"}
+            </p>
+          </div>
+        )}
         {/* While recording there is nothing to edit yet */}
-        {!recorder.recording && (
+        {!recorder.recording && !showCaption && (
           <label className="grid gap-2 text-sm text-muted-foreground">
             {text ? "What you said" : "Or type it"}
             <textarea
