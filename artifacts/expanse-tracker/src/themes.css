@@ -88,6 +88,8 @@
 .theme-orchid .font-serif { font-weight: 500; }
 :is(.theme-ember, .theme-orchid) .font-mono { font-variant-numeric: tabular-nums; letter-spacing: -.015em; }
 :is(.theme-ember, .theme-orchid) .feature-card .font-mono { font-weight: 600; letter-spacing: -.035em; }
+/* Outfit's fixed-width zeros touch each other */
+.theme-orchid .font-mono { font-variant-numeric: normal; }
 .theme-orchid .feature-card .font-mono { letter-spacing: -.01em; }
 /* These typefaces run wider than the serif the sidebar was sized for */
 :is(.theme-ember, .theme-orchid) .app-sidebar .font-serif { font-size: 1.1875rem; }
