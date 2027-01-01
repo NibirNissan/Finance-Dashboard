@@ -2,6 +2,7 @@ import type { MouseEvent, ReactNode } from "react";
 import { Link } from "wouter";
 import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
 import {
+  Coins,
   LayoutDashboard,
   Mic,
   Plus,
@@ -11,12 +12,17 @@ import {
   Sparkles,
   TrendingUp,
   User,
+  Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AppIcon } from "@/components/app-icon";
 import { ExpenseEditorProvider, useExpenseEditor } from "@/components/expense-editor";
+import { IncomeEditorProvider, useIncomeEditor } from "@/components/income-editor";
+import { ModeSwitch } from "@/components/mode-switch";
 import { useLocalUser } from "@/hooks/use-local-user";
 import { useScrollingDown } from "@/hooks/use-scrolling-down";
+import { useLedgerMode } from "@/lib/ledger-mode";
+import type { LedgerMode } from "@/lib/ledger-mode";
 
 interface NavItem {
   path: string;
@@ -24,18 +30,29 @@ interface NavItem {
   icon: LucideIcon;
   /** Shown in the phone tab bar, which only has room for five. */
   tab?: boolean;
-  /** Has the add-expense button and its N shortcut. */
+  /** Has the add button and its N shortcut. */
   canAdd?: boolean;
 }
 
-const NAV_ITEMS: NavItem[] = [
+const SHARED_ITEMS: NavItem[] = [
+  { path: "/profile", label: "Profile", icon: User, tab: true },
+  { path: "/pricing", label: "Pricing", icon: Sparkles },
+];
+const EXPENSE_ITEMS: NavItem[] = [
   { path: "/dashboard", label: "Overview", icon: LayoutDashboard, tab: true, canAdd: true },
   { path: "/expenses", label: "Expenses", icon: ReceiptText, tab: true, canAdd: true },
   { path: "/insights", label: "Insights", icon: TrendingUp, tab: true, canAdd: true },
   { path: "/recurring", label: "Recurring", icon: Repeat, tab: true, canAdd: true },
-  { path: "/profile", label: "Profile", icon: User, tab: true },
-  { path: "/pricing", label: "Pricing", icon: Sparkles },
 ];
+const INCOME_ITEMS: NavItem[] = [
+  { path: "/income", label: "Overview", icon: LayoutDashboard, tab: true, canAdd: true },
+  { path: "/income/payments", label: "Payments", icon: Coins, tab: true, canAdd: true },
+  { path: "/income/clients", label: "Who paid", icon: Users, tab: true, canAdd: true },
+];
+const NAV_ITEMS: Record<LedgerMode, NavItem[]> = {
+  expense: [...EXPENSE_ITEMS, ...SHARED_ITEMS],
+  income: [...INCOME_ITEMS, ...SHARED_ITEMS],
+};
 const ADMIN_ITEM: NavItem = { path: "/admin", label: "Admin Panel", icon: Shield };
 
 /** h-11 rows with a gap-1 between them. */
@@ -54,31 +71,36 @@ const backToTop = (event: MouseEvent) => {
  * is what lets the sidebar highlight slide and the content fade in.
  */
 export function AppShell({ path, children }: { path: string; children: ReactNode }) {
-  const canAdd = NAV_ITEMS.some((item) => item.path === path && item.canAdd);
+  const mode = useLedgerMode();
+  const canAdd = NAV_ITEMS[mode].some((item) => item.path === path && item.canAdd);
 
   return (
     <LazyMotion features={domAnimation} strict>
       <MotionConfig reducedMotion="user">
-        <ExpenseEditorProvider shortcut={canAdd}>
-          <div className="app-canvas grain min-h-[100dvh] bg-background">
-            <Sidebar path={path} />
-            <main className="pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:ml-[238px] md:pb-0">
-              <div key={path} className="page-enter">
-                {children}
-              </div>
-            </main>
-            {canAdd && <AddButtons />}
-            <TabBar path={path} />
-          </div>
+        <ExpenseEditorProvider shortcut={canAdd && mode === "expense"}>
+          <IncomeEditorProvider active={mode === "income"} shortcut={canAdd && mode === "income"}>
+            <div className="app-canvas grain min-h-[100dvh] bg-background">
+              <Sidebar path={path} mode={mode} />
+              <main className="pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:ml-[238px] md:pb-0">
+                {/* Above the page, so the highlight slides while the page under it changes */}
+                <div className="px-4 pt-3 sm:px-5 md:hidden"><ModeSwitch mode={mode} /></div>
+                <div key={path} className="page-enter">
+                  {children}
+                </div>
+              </main>
+              {canAdd && (mode === "income" ? <AddIncomeButton /> : <AddButtons />)}
+              <TabBar path={path} mode={mode} />
+            </div>
+          </IncomeEditorProvider>
         </ExpenseEditorProvider>
       </MotionConfig>
     </LazyMotion>
   );
 }
 
-function Sidebar({ path }: { path: string }) {
+function Sidebar({ path, mode }: { path: string; mode: LedgerMode }) {
   const { user } = useLocalUser();
-  const items = user?.role === "admin" ? [...NAV_ITEMS, ADMIN_ITEM] : NAV_ITEMS;
+  const items = user?.role === "admin" ? [...NAV_ITEMS[mode], ADMIN_ITEM] : NAV_ITEMS[mode];
   const activeIndex = items.findIndex((item) => item.path === path);
 
   return (
@@ -87,8 +109,9 @@ function Sidebar({ path }: { path: string }) {
         <AppIcon />
         <span className="whitespace-nowrap font-serif text-[23px] tracking-tight">Expense Tracker</span>
       </div>
-      <div className="mt-12 text-[10px] font-semibold uppercase tracking-[.18em] text-sidebar-foreground/45">
-        Your money, clearly
+      <div className="mt-8"><ModeSwitch mode={mode} dark /></div>
+      <div className="mt-7 text-[10px] font-semibold uppercase tracking-[.18em] text-sidebar-foreground/45">
+        {mode === "income" ? "What you earn" : "Your money, clearly"}
       </div>
       <nav aria-label="Main" className="relative mt-4 grid gap-1">
         <span
@@ -130,8 +153,8 @@ function Sidebar({ path }: { path: string }) {
   );
 }
 
-function TabBar({ path }: { path: string }) {
-  const tabs = NAV_ITEMS.filter((item) => item.tab);
+function TabBar({ path, mode }: { path: string; mode: LedgerMode }) {
+  const tabs = NAV_ITEMS[mode].filter((item) => item.tab);
   const activeIndex = tabs.findIndex((item) => item.path === path);
 
   return (
@@ -139,11 +162,11 @@ function TabBar({ path }: { path: string }) {
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 z-30 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
     >
-      <div className="relative grid grid-cols-5">
+      <div className="relative grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, 1fr)` }}>
         <span
           aria-hidden
-          className="absolute left-0 top-0 h-0.5 w-1/5 px-5 transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]"
-          style={{ transform: `translateX(${Math.max(activeIndex, 0) * 100}%)`, opacity: activeIndex < 0 ? 0 : 1 }}
+          className="absolute left-0 top-0 h-0.5 px-5 transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(.22,1,.36,1)]"
+          style={{ width: `${100 / tabs.length}%`, transform: `translateX(${Math.max(activeIndex, 0) * 100}%)`, opacity: activeIndex < 0 ? 0 : 1 }}
         >
           <span className="block h-full rounded-full bg-primary" />
         </span>
@@ -196,5 +219,19 @@ function AddButtons() {
         </span>
       </button>
     </div>
+  );
+}
+
+function AddIncomeButton() {
+  const { kinds, openAdd } = useIncomeEditor();
+  if (kinds.length === 0) return null;
+  return (
+    <button
+      onClick={() => openAdd()}
+      data-testid="button-fab-add-income"
+      className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-4 z-30 flex h-14 items-center gap-1.5 rounded-full bg-primary px-5 font-semibold text-primary-foreground shadow-lg transition md:hidden"
+    >
+      <Plus size={24} /> Add income
+    </button>
   );
 }

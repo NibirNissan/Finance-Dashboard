@@ -1,23 +1,14 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { CalendarDays, Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { AppSheet } from "@/components/app-sheet";
+import { AmountField, DateField, FieldError, chip, chipOff, chipOn, taka } from "@/components/sheet-fields";
 import {
   NOTE_MAX,
   TITLE_MAX,
-  cleanAmount,
   draftErrors,
-  localDay,
 } from "@/lib/expense-draft";
 import type { ExpenseDraft, Suggestion } from "@/lib/expense-draft";
-
-const taka = (amount: number) =>
-  `৳${new Intl.NumberFormat("en-BD", { maximumFractionDigits: 2 }).format(amount)}`;
-
-const shortDate = (day: string) =>
-  new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(
-    new Date(`${day}T12:00:00`),
-  );
 
 interface ExpenseSheetProps {
   open: boolean;
@@ -53,11 +44,6 @@ export function ExpenseSheet(props: ExpenseSheetProps) {
   );
 }
 
-const chip =
-  "relative inline-flex h-11 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition duration-200";
-const chipOn = "border-primary bg-primary text-primary-foreground";
-const chipOff = "bg-background hover:border-foreground/30 hover:bg-muted";
-
 function ExpenseForm({
   initial,
   isEditing,
@@ -77,9 +63,6 @@ function ExpenseForm({
     setDraft((before) => ({ ...before, ...values }));
 
   const errors = attempts > 0 ? draftErrors(draft) : {};
-  const today = localDay();
-  const yesterday = localDay(-1);
-  const otherDate = draft.date !== today && draft.date !== yesterday;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -95,28 +78,14 @@ function ExpenseForm({
   return (
     <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
       <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto overscroll-contain px-5 pb-4 pt-2">
-        <div>
-          <label
-            key={errors.amount ? attempts : "amount"}
-            className={`flex items-baseline gap-2 border-b-2 pb-1 font-mono transition-colors duration-200 focus-within:border-primary ${errors.amount ? "shake border-destructive" : ""}`}
-          >
-            <span className="sr-only">Amount in taka</span>
-            <span aria-hidden className="text-3xl text-muted-foreground">৳</span>
-            <input
-              ref={amountRef}
-              inputMode="decimal"
-              autoComplete="off"
-              enterKeyHint="done"
-              value={draft.amount}
-              onChange={(event) => patch({ amount: cleanAmount(event.target.value) })}
-              placeholder="0"
-              aria-invalid={!!errors.amount}
-              data-testid="input-expense-amount"
-              className="w-full min-w-0 bg-transparent text-5xl tracking-tighter outline-none placeholder:text-muted-foreground/40"
-            />
-          </label>
-          <FieldError message={errors.amount} />
-        </div>
+        <AmountField
+          inputRef={amountRef}
+          value={draft.amount}
+          onChange={(amount) => patch({ amount })}
+          error={errors.amount}
+          attempts={attempts}
+          testId="input-expense-amount"
+        />
 
         {!isEditing && suggestions.length > 0 && (
           <div className="grid gap-2">
@@ -190,49 +159,12 @@ function ExpenseForm({
           />
         </label>
 
-        <div role="group" aria-label="Date">
-          <p className="mb-2 text-sm text-muted-foreground">Date</p>
-          <div className="flex flex-wrap gap-2">
-            {[
-              { label: "Today", day: today },
-              { label: "Yesterday", day: yesterday },
-            ].map(({ label, day }) => (
-              <button
-                key={label}
-                type="button"
-                aria-pressed={draft.date === day}
-                onClick={() => patch({ date: day })}
-                data-testid={`button-date-${label.toLowerCase()}`}
-                className={`${chip} ${draft.date === day ? chipOn : chipOff}`}
-              >
-                {label}
-              </button>
-            ))}
-            <label
-              className={`${chip} focus-within:ring-2 focus-within:ring-ring ${otherDate ? chipOn : chipOff}`}
-            >
-              <CalendarDays size={15} />
-              {otherDate && draft.date ? shortDate(draft.date) : "Other"}
-              <input
-                type="date"
-                aria-label="Other date"
-                value={draft.date}
-                onChange={(event) => patch({ date: event.target.value })}
-                onClick={(event) => {
-                  // Desktop browsers only open the picker from its small icon.
-                  try {
-                    event.currentTarget.showPicker();
-                  } catch {
-                    /* Unsupported: the browser's own behaviour applies. */
-                  }
-                }}
-                data-testid="input-expense-date"
-                className="absolute inset-0 size-full cursor-pointer opacity-0"
-              />
-            </label>
-          </div>
-          <FieldError message={errors.date} />
-        </div>
+        <DateField
+          value={draft.date}
+          onChange={(date) => patch({ date })}
+          error={errors.date}
+          testId="input-expense-date"
+        />
 
         <div>
           <button
@@ -292,14 +224,5 @@ function ExpenseForm({
         </button>
       </div>
     </form>
-  );
-}
-
-function FieldError({ message }: { message?: string }) {
-  if (!message) return null;
-  return (
-    <p role="alert" className="mt-2 text-sm font-medium text-destructive">
-      {message}
-    </p>
   );
 }

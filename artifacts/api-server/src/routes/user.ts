@@ -1,7 +1,7 @@
 import { Router, type IRouter } from "express";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
-import { db, usersTable } from "@workspace/db";
+import { db, incomeKindEnum, usersTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -9,6 +9,11 @@ const router: IRouter = Router();
 const UpdateProfileBody = z.object({
   name: z.string().min(1).max(100).optional(),
   phone: z.string().max(20).nullable().optional(),
+  incomeKinds: z
+    .array(z.enum(incomeKindEnum.enumValues))
+    .min(1)
+    .transform((kinds) => [...new Set(kinds)])
+    .optional(),
 });
 
 const UpdateAccountTypeBody = z.object({
@@ -22,6 +27,7 @@ function publicUser(user: typeof usersTable.$inferSelect) {
     email: user.email,
     phone: user.phone,
     accountType: user.accountType,
+    incomeKinds: user.incomeKinds,
     role: user.role,
     subscriptionPlan: user.subscriptionPlan,
     subscriptionExpiry: user.subscriptionExpiry?.toISOString() ?? null,

@@ -13,7 +13,7 @@ export const DEFAULT_CATEGORIES = [
 export const TITLE_MAX = 120;
 export const NOTE_MAX = 500;
 /** The amount column is numeric(12, 2). */
-const AMOUNT_MAX = 9_999_999_999.99;
+export const AMOUNT_MAX = 9_999_999_999.99;
 
 export interface ExpenseDraft {
   amount: string;

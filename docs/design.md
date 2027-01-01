@@ -76,7 +76,7 @@ Categories use a predefined palette with fallback for dynamically created ones:
 - Form inputs: `h-11 rounded-lg` with `px-3` horizontal padding.
 - Category and type selector buttons in the expense form: `py-2.5 px-2` minimum.
 - No horizontal overflow — all tables wrap or scroll inside their container (`overflow-x-auto`).
-- Phones get a five-tab bottom bar (`TabBar` in `app-shell.tsx`); the sidebar takes over from `md` up. Both read `NAV_ITEMS`.
+- Phones get a bottom tab bar (`TabBar` in `app-shell.tsx`), five tabs for expenses and four for income; the sidebar takes over from `md` up. Both read `NAV_ITEMS`.
 
 ## Component Conventions
 

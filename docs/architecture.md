@@ -44,6 +44,7 @@ All table definitions live in `lib/db/src/schema/`:
 |---|---|
 | `users.ts` | `users` — Clerk auth, roles, subscription, account type |
 | `expenses.ts` | `expenses` — per-user expense records with type enum |
+| `incomes.ts` | `incomes` — money earned (business, freelance, job), separate from expenses |
 | `categories.ts` | `categories` — admin-managed categories |
 | `pricing-plans.ts` | `pricing_plans` — subscription tiers |
 | `system-settings.ts` | `system_settings` — global config incl. bKash/Nagad numbers |

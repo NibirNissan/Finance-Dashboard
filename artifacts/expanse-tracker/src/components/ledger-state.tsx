@@ -1,13 +1,17 @@
 import type { ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import type { UseQueryResult } from "@tanstack/react-query";
 import type { Expense } from "@workspace/api-client-react";
 import { useExpenseEditor } from "@/components/expense-editor";
 
-/** Handles loading and failure, so a page only draws itself once it has expenses. */
 export function WithExpenses({ children }: { children: (expenses: Expense[]) => ReactNode }) {
   const { list } = useExpenseEditor();
+  return <WithList list={list}>{children}</WithList>;
+}
 
+/** Handles loading and failure, so a page only draws itself once it has its entries. */
+export function WithList<T>({ list, children }: { list: UseQueryResult<T[], unknown>; children: (entries: T[]) => ReactNode }) {
   if (list.data) return <>{children(list.data)}</>;
   if (list.isError) {
     return (

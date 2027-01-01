@@ -4,5 +4,6 @@ export * from "./categories";
 export * from "./system-settings";
 export * from "./users";
 export * from "./expenses";
+export * from "./incomes";
 export * from "./admin-logs";
 export * from "./payment-requests";
