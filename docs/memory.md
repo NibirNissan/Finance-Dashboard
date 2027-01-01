@@ -31,6 +31,13 @@
 - [x] Delete expense with confirmation modal
 - [x] Add by voice (Bangla or English): the recording goes to `POST /api/expenses/from-speech`, where Gemini listens to it and picks out items and prices (a second model steps in when the first is out of quota), and nothing is saved until the person confirms the summary. While recording, the words show live: the browser streams the microphone to Gemini Live with a one-time token from `POST /api/expenses/live-captions` (`live-captions.ts`); these captions are only feedback and fail silently. Without `GEMINI_API_KEY`, or when Gemini fails, `spoken-expenses.ts` reads typed text or the browser's own speech recognition with built-in rules
 
+### Income (a separate ledger)
+- [x] Expense / Income switch in the sidebar, and above the page on phones; the app reopens in the mode used last on that device (`ledger-mode.ts`)
+- [x] Income lives in its own `incomes` table and `/api/incomes` routes and never enters expense totals
+- [x] Three ways to earn: business, freelance, job. A person picks any number of them (`users.income_kinds`), and the form asks for a client, customer or company to match
+- [x] Each payment: who paid, amount in taka, how it came, date, and optionally the work and a note
+- [x] `/income` (month and year totals, who paid, how it came, for what, six-month chart), `/income/payments` (search and filters), `/income/clients` (total per payer)
+
 ### Dashboard
 - [x] Greeting with user's first name
 - [x] Dark/light mode toggle (persisted in `localStorage`)

@@ -58,6 +58,66 @@ export interface ExpenseInput {
   note?: string | null;
 }
 
+/**
+ * Money from a business, from freelance work, or from a job
+ */
+export type IncomeKind = typeof IncomeKind[keyof typeof IncomeKind];
+
+
+export const IncomeKind = {
+  business: 'business',
+  freelance: 'freelance',
+  job: 'job',
+} as const;
+
+export interface Income {
+  id: number;
+  client: string;
+  amount: number;
+  /** How the money arrived, such as bKash or Payoneer */
+  method: string;
+  kind: IncomeKind;
+  /**
+     * The work, product or salary it was for
+     * @nullable
+     */
+  work?: string | null;
+  date: string;
+  /** @nullable */
+  note?: string | null;
+  createdAt: string;
+}
+
+export interface IncomeInput {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  client: string;
+  /**
+     * @maximum 9999999999.99
+     * @exclusiveMinimum 0
+     */
+  amount: number;
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  method: string;
+  kind: IncomeKind;
+  /**
+     * @maxLength 120
+     * @nullable
+     */
+  work?: string | null;
+  date: string;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  note?: string | null;
+}
+
 export type SpokenExpensesInputAudioType = typeof SpokenExpensesInputAudioType[keyof typeof SpokenExpensesInputAudioType];
 
 

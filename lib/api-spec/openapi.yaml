@@ -12,6 +12,8 @@ tags:
     description: Health operations
   - name: expenses
     description: Expense tracking operations
+  - name: incomes
+    description: Money earned, kept apart from expenses
 paths:
   /healthz:
     get:
@@ -243,8 +245,99 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /incomes:
+    get:
+      operationId: listIncomes
+      tags: [incomes]
+      summary: List payments received
+      responses:
+        "200":
+          description: Payments, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Income"
+    post:
+      operationId: createIncome
+      tags: [incomes]
+      summary: Record a payment received
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IncomeInput"
+      responses:
+        "201":
+          description: Recorded payment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Income"
+        "400":
+          description: Invalid payment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /incomes/{id}:
+    patch:
+      operationId: updateIncome
+      tags: [incomes]
+      summary: Update a payment
+      parameters:
+        - $ref: "#/components/parameters/IncomeId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IncomeInput"
+      responses:
+        "200":
+          description: Updated payment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Income"
+        "400":
+          description: Invalid payment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Payment not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      operationId: deleteIncome
+      tags: [incomes]
+      summary: Delete a payment
+      parameters:
+        - $ref: "#/components/parameters/IncomeId"
+      responses:
+        "204":
+          description: Payment deleted
+        "404":
+          description: Payment not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   parameters:
+    IncomeId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: number
+        minimum: 1
     ExpenseId:
       name: id
       in: path
@@ -309,6 +402,65 @@ components:
           type: ["string", "null"]
           maxLength: 500
       required: [title, amount, category, date]
+    IncomeKind:
+      description: Money from a business, from freelance work, or from a job
+      type: string
+      enum: [business, freelance, job]
+    Income:
+      type: object
+      properties:
+        id:
+          type: number
+        client:
+          type: string
+        amount:
+          type: number
+          format: double
+        method:
+          description: How the money arrived, such as bKash or Payoneer
+          type: string
+        kind:
+          $ref: "#/components/schemas/IncomeKind"
+        work:
+          description: The work, product or salary it was for
+          type: ["string", "null"]
+        date:
+          type: string
+          format: date
+        note:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, kind, client, amount, method, date, createdAt]
+    IncomeInput:
+      type: object
+      properties:
+        client:
+          type: string
+          minLength: 1
+          maxLength: 120
+        amount:
+          type: number
+          format: double
+          exclusiveMinimum: 0
+          maximum: 9999999999.99
+        method:
+          type: string
+          minLength: 1
+          maxLength: 60
+        kind:
+          $ref: "#/components/schemas/IncomeKind"
+        work:
+          type: ["string", "null"]
+          maxLength: 120
+        date:
+          type: string
+          format: date
+        note:
+          type: ["string", "null"]
+          maxLength: 500
+      required: [kind, client, amount, method, date]
     SpokenExpensesInput:
       description: A recording, text, or both when the recording adds to the text
       type: object

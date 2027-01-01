@@ -14,6 +14,8 @@ export const usersTable = pgTable("users", {
   passwordHash: text("password_hash"),
   phone: text("phone"),
   accountType: accountTypeEnum("account_type"),
+  /** How they earn: any of income_kind. Empty until they open income mode. */
+  incomeKinds: text("income_kinds").array().notNull().default([]),
   role: userRoleEnum("role").notNull().default("user"),
   subscriptionPlan: text("subscription_plan").notNull().default("free"),
   subscriptionExpiry: timestamp("subscription_expiry", { withTimezone: true }),

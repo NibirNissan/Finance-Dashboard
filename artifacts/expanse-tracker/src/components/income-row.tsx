@@ -1,0 +1,52 @@
+import { m } from "framer-motion";
+import { Pencil, Trash2 } from "lucide-react";
+import type { Income } from "@workspace/api-client-react";
+import { useIncomeEditor } from "@/components/income-editor";
+import { categoryTint, money, prettyDate } from "@/lib/expense-format";
+import { ALL_KINDS, KINDS } from "@/lib/income-draft";
+
+export const kindColor = (kind: Income["kind"]) => `var(--category-${ALL_KINDS.indexOf(kind) + 1})`;
+
+/** One payment. */
+export function IncomeRow({ income }: { income: Income }) {
+  const { kinds, landed, clearLanded, openEdit, askDelete } = useIncomeEditor();
+  const isNew = landed?.id === income.id;
+  const color = kindColor(income.kind);
+  const details = [...(kinds.length > 1 ? [KINDS[income.kind].label] : []), income.method, prettyDate(income.date)];
+
+  return (
+    <m.div
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: "auto", opacity: 1 }}
+      exit={{ height: 0, opacity: 0 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      className="overflow-hidden border-b last:border-0"
+    >
+      <div onAnimationEnd={isNew ? clearLanded : undefined} data-testid={`row-income-${income.id}`} className={`group flex items-center gap-3 px-4 py-4 transition-colors hover:bg-muted/50 md:px-6 ${isNew ? "row-new" : ""}`}>
+        <div className="grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold" style={{ backgroundColor: categoryTint(color), color: `color-mix(in srgb, ${color} 60%, hsl(var(--foreground)))` }}>
+          {income.client.slice(0, 1).toUpperCase()}
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{income.client}</p>
+          {income.work && <p className="truncate text-xs text-foreground/80">{income.work}</p>}
+          {income.note && <p className="truncate text-xs text-muted-foreground">{income.note}</p>}
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+            {details.map((detail, index) => (
+              <span key={index} className="flex items-center gap-2 whitespace-nowrap">
+                {index > 0 && <span className="size-1 rounded-full bg-border" />}{detail}
+              </span>
+            ))}
+          </div>
+        </div>
+        {/* On phones the buttons go under the amount, which leaves the name its room */}
+        <div className="flex shrink-0 flex-col items-end gap-1 md:flex-row md:items-center md:gap-3">
+          <span className="whitespace-nowrap font-mono text-sm font-medium">{money(income.amount)}</span>
+          <div className="-mb-2 -mr-2 flex gap-1 transition md:m-0 md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100">
+            <button onClick={() => openEdit(income)} aria-label={`Edit payment from ${income.client}`} data-testid={`button-edit-income-${income.id}`} className="grid size-9 place-items-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"><Pencil size={15} /></button>
+            <button onClick={() => askDelete(income)} aria-label={`Delete payment from ${income.client}`} data-testid={`button-delete-income-${income.id}`} className="grid size-9 place-items-center rounded-md text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"><Trash2 size={15} /></button>
+          </div>
+        </div>
+      </div>
+    </m.div>
+  );
+}

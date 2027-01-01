@@ -230,3 +230,118 @@ export const GetMonthlySummaryResponse = zod.object({
 })
 
 
+/**
+ * @summary List payments received
+ */
+export const ListIncomesResponseItem = zod.object({
+  "id": zod.number(),
+  "client": zod.string(),
+  "amount": zod.number(),
+  "method": zod.string().describe('How the money arrived, such as bKash or Payoneer'),
+  "kind": zod.enum(['business', 'freelance', 'job']).describe('Money from a business, from freelance work, or from a job'),
+  "work": zod.string().nullish().describe('The work, product or salary it was for'),
+  "date": zod.coerce.date(),
+  "note": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListIncomesResponse = zod.array(ListIncomesResponseItem)
+
+
+/**
+ * @summary Record a payment received
+ */
+export const createIncomeBodyClientMax = 120;
+
+export const createIncomeBodyAmountExclusiveMin = 0;
+export const createIncomeBodyAmountMax = 9999999999.99;
+
+export const createIncomeBodyMethodMax = 60;
+
+export const createIncomeBodyWorkMax = 120;
+
+export const createIncomeBodyNoteMax = 500;
+
+
+
+export const CreateIncomeBody = zod.object({
+  "client": zod.string().min(1).max(createIncomeBodyClientMax),
+  "amount": zod.number().gt(createIncomeBodyAmountExclusiveMin).max(createIncomeBodyAmountMax),
+  "method": zod.string().min(1).max(createIncomeBodyMethodMax),
+  "kind": zod.enum(['business', 'freelance', 'job']).describe('Money from a business, from freelance work, or from a job'),
+  "work": zod.string().max(createIncomeBodyWorkMax).nullish(),
+  "date": zod.coerce.date(),
+  "note": zod.string().max(createIncomeBodyNoteMax).nullish()
+})
+
+export const CreateIncomeResponse = zod.object({
+  "id": zod.number(),
+  "client": zod.string(),
+  "amount": zod.number(),
+  "method": zod.string().describe('How the money arrived, such as bKash or Payoneer'),
+  "kind": zod.enum(['business', 'freelance', 'job']).describe('Money from a business, from freelance work, or from a job'),
+  "work": zod.string().nullish().describe('The work, product or salary it was for'),
+  "date": zod.coerce.date(),
+  "note": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Update a payment
+ */
+
+
+
+export const UpdateIncomeParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const updateIncomeBodyClientMax = 120;
+
+export const updateIncomeBodyAmountExclusiveMin = 0;
+export const updateIncomeBodyAmountMax = 9999999999.99;
+
+export const updateIncomeBodyMethodMax = 60;
+
+export const updateIncomeBodyWorkMax = 120;
+
+export const updateIncomeBodyNoteMax = 500;
+
+
+
+export const UpdateIncomeBody = zod.object({
+  "client": zod.string().min(1).max(updateIncomeBodyClientMax),
+  "amount": zod.number().gt(updateIncomeBodyAmountExclusiveMin).max(updateIncomeBodyAmountMax),
+  "method": zod.string().min(1).max(updateIncomeBodyMethodMax),
+  "kind": zod.enum(['business', 'freelance', 'job']).describe('Money from a business, from freelance work, or from a job'),
+  "work": zod.string().max(updateIncomeBodyWorkMax).nullish(),
+  "date": zod.coerce.date(),
+  "note": zod.string().max(updateIncomeBodyNoteMax).nullish()
+})
+
+export const UpdateIncomeResponse = zod.object({
+  "id": zod.number(),
+  "client": zod.string(),
+  "amount": zod.number(),
+  "method": zod.string().describe('How the money arrived, such as bKash or Payoneer'),
+  "kind": zod.enum(['business', 'freelance', 'job']).describe('Money from a business, from freelance work, or from a job'),
+  "work": zod.string().nullish().describe('The work, product or salary it was for'),
+  "date": zod.coerce.date(),
+  "note": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete a payment
+ */
+
+
+
+export const DeleteIncomeParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const DeleteIncomeResponse = zod.void()
+
+

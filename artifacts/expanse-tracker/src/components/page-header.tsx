@@ -2,8 +2,10 @@ import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { Mic, Plus, RefreshCw } from "lucide-react";
 import { useExpenseEditor } from "@/components/expense-editor";
+import { useIncomeEditor } from "@/components/income-editor";
 import { ThemeMenu } from "@/components/theme-menu";
 import { useLocalUser } from "@/hooks/use-local-user";
+import { useLedgerMode } from "@/lib/ledger-mode";
 
 /** Title bar shared by the signed-in pages. Children go in a row under the title. */
 export function PageHeader({
@@ -18,7 +20,11 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   const { user } = useLocalUser();
-  const { openAdd, openVoice, refresh } = useExpenseEditor();
+  const expenses = useExpenseEditor();
+  const incomes = useIncomeEditor();
+  const isIncome = useLedgerMode() === "income";
+  // Before choosing how they earn, there is nothing to add yet
+  const hasAdd = showAdd && !(isIncome && incomes.kinds.length === 0);
 
   return (
     <header className="border-b border-border/70 px-4 py-5 sm:px-5 md:px-10 md:py-7">
@@ -37,30 +43,32 @@ export function PageHeader({
             {(user?.name ?? "U").split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 2)}
           </Link>
           <ThemeMenu />
-          {showAdd && (
+          {hasAdd && (
             <>
               <button
-                onClick={refresh}
+                onClick={isIncome ? incomes.refresh : expenses.refresh}
                 data-testid="button-refresh"
-                aria-label="Refresh expenses"
+                aria-label={isIncome ? "Refresh income" : "Refresh expenses"}
                 className="hidden size-10 shrink-0 place-items-center rounded-full border bg-card text-muted-foreground transition hover:-rotate-12 hover:text-foreground sm:grid"
               >
                 <RefreshCw size={17} />
               </button>
+              {!isIncome && (
+                <button
+                  onClick={expenses.openVoice}
+                  data-testid="button-voice-add"
+                  className="hidden items-center gap-2 rounded-lg border bg-card px-4 py-2.5 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5 md:flex"
+                >
+                  <Mic size={17} /> Speak
+                </button>
+              )}
               <button
-                onClick={openVoice}
-                data-testid="button-voice-add"
-                className="hidden items-center gap-2 rounded-lg border bg-card px-4 py-2.5 text-sm font-semibold shadow-sm transition hover:-translate-y-0.5 md:flex"
-              >
-                <Mic size={17} /> Speak
-              </button>
-              <button
-                onClick={() => openAdd()}
+                onClick={() => (isIncome ? incomes.openAdd() : expenses.openAdd())}
                 data-testid="button-quick-add"
-                title="Add expense (N)"
+                title={isIncome ? "Add income (N)" : "Add expense (N)"}
                 className="hidden items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:-translate-y-0.5 md:flex"
               >
-                <Plus size={17} /> Add expense
+                <Plus size={17} /> {isIncome ? "Add income" : "Add expense"}
               </button>
             </>
           )}

@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, TrendingUp } from "lucide-react";
+import { ArrowDown, ArrowUp, TrendingUp } from "lucide-react";
 import type { Expense } from "@workspace/api-client-react";
 import { useExpenseEditor } from "@/components/expense-editor";
 import { EmptyState, WithExpenses } from "@/components/ledger-state";
+import { MonthStepper } from "@/components/month-stepper";
 import { PageHeader } from "@/components/page-header";
 import { localDay } from "@/lib/expense-draft";
 import { money, monthLabel, prettyDate, shiftMonth, thisMonth } from "@/lib/expense-format";
@@ -12,16 +13,11 @@ import type { MonthInsights } from "@/lib/expense-stats";
 
 export default function Insights() {
   const [month, setMonth] = useState(thisMonth);
-  const step = "rounded-lg p-3 text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-35";
 
   return (
     <>
       <PageHeader eyebrow="Where it goes" title="Insights">
-        <div className="mt-5 flex items-center justify-between gap-1 rounded-xl border bg-card p-1 shadow-sm sm:mt-6 sm:w-fit">
-          <button onClick={() => setMonth(shiftMonth(month, -1))} aria-label="Previous month" className={step}><ArrowLeft size={15} /></button>
-          <span className="min-w-[140px] text-center font-mono text-xs font-medium">{monthLabel(month)}</span>
-          <button onClick={() => setMonth(shiftMonth(month, 1))} disabled={month >= thisMonth()} aria-label="Next month" className={step}><ArrowRight size={15} /></button>
-        </div>
+        <div className="mt-5 sm:mt-6"><MonthStepper month={month} onChange={setMonth} /></div>
       </PageHeader>
       <div className="mx-auto max-w-[1240px] px-4 pb-28 pt-5 sm:px-5 sm:pt-7 md:px-10 md:py-10">
         <WithExpenses>{(expenses) => <MonthView key={month} expenses={expenses} month={month} />}</WithExpenses>

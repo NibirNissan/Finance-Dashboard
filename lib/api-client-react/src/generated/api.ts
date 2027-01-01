@@ -26,6 +26,8 @@ import type {
   GetExpenseHistoryParams,
   GetMonthlySummaryParams,
   HealthStatus,
+  Income,
+  IncomeInput,
   LiveCaptions,
   MonthlySummary,
   SpokenExpenses,
@@ -737,4 +739,295 @@ export function useGetMonthlySummary<TData = Awaited<ReturnType<typeof getMonthl
 
 
 
+
+export const getListIncomesUrl = () => {
+
+
+
+
+  return `/api/incomes`
+}
+
+/**
+ * @summary List payments received
+ */
+export const listIncomes = async ( options?: Parameters<typeof customFetch>[1]): Promise<Income[]> => {
+
+  return customFetch<Income[]>(getListIncomesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListIncomesQueryKey = () => {
+    return [
+    `/api/incomes`
+    ] as const;
+    }
+
+
+export const getListIncomesQueryOptions = <TData = Awaited<ReturnType<typeof listIncomes>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listIncomes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListIncomesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listIncomes>>> = ({ signal }) => listIncomes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listIncomes>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListIncomesQueryResult = NonNullable<Awaited<ReturnType<typeof listIncomes>>>
+export type ListIncomesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List payments received
+ */
+
+export function useListIncomes<TData = Awaited<ReturnType<typeof listIncomes>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listIncomes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListIncomesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateIncomeUrl = () => {
+
+
+
+
+  return `/api/incomes`
+}
+
+/**
+ * @summary Record a payment received
+ */
+export const createIncome = async (incomeInput: IncomeInput, options?: Parameters<typeof customFetch>[1]): Promise<Income> => {
+
+  return customFetch<Income>(getCreateIncomeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(incomeInput)
+  }
+);}
+
+
+
+
+
+export const getCreateIncomeMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createIncome>>, TError,{data: BodyType<IncomeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createIncome>>, TError,{data: BodyType<IncomeInput>}, TContext> => {
+
+const mutationKey = ['createIncome'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createIncome>>, {data: BodyType<IncomeInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createIncome(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateIncomeMutationResult = NonNullable<Awaited<ReturnType<typeof createIncome>>>
+    export type CreateIncomeMutationBody = BodyType<IncomeInput>
+    export type CreateIncomeMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Record a payment received
+ */
+export const useCreateIncome = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createIncome>>, TError,{data: BodyType<IncomeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createIncome>>,
+        TError,
+        {data: BodyType<IncomeInput>},
+        TContext
+      > => {
+      return useMutation(getCreateIncomeMutationOptions(options));
+    }
+
+export const getUpdateIncomeUrl = (id: number,) => {
+
+
+
+
+  return `/api/incomes/${id}`
+}
+
+/**
+ * @summary Update a payment
+ */
+export const updateIncome = async (id: number,
+    incomeInput: IncomeInput, options?: Parameters<typeof customFetch>[1]): Promise<Income> => {
+
+  return customFetch<Income>(getUpdateIncomeUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(incomeInput)
+  }
+);}
+
+
+
+
+
+export const getUpdateIncomeMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateIncome>>, TError,{id: number;data: BodyType<IncomeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateIncome>>, TError,{id: number;data: BodyType<IncomeInput>}, TContext> => {
+
+const mutationKey = ['updateIncome'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateIncome>>, {id: number;data: BodyType<IncomeInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateIncome(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateIncomeMutationResult = NonNullable<Awaited<ReturnType<typeof updateIncome>>>
+    export type UpdateIncomeMutationBody = BodyType<IncomeInput>
+    export type UpdateIncomeMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Update a payment
+ */
+export const useUpdateIncome = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateIncome>>, TError,{id: number;data: BodyType<IncomeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateIncome>>,
+        TError,
+        {id: number;data: BodyType<IncomeInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateIncomeMutationOptions(options));
+    }
+
+export const getDeleteIncomeUrl = (id: number,) => {
+
+
+
+
+  return `/api/incomes/${id}`
+}
+
+/**
+ * @summary Delete a payment
+ */
+export const deleteIncome = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteIncomeUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteIncomeMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteIncome>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteIncome>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['deleteIncome'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteIncome>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteIncome(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteIncomeMutationResult = NonNullable<Awaited<ReturnType<typeof deleteIncome>>>
+
+    export type DeleteIncomeMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Delete a payment
+ */
+export const useDeleteIncome = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteIncome>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteIncome>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getDeleteIncomeMutationOptions(options));
+    }
 

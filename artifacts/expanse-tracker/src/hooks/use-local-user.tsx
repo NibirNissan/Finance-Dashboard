@@ -1,5 +1,6 @@
 import { useAuth, useClerk } from "@clerk/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import type { IncomeKind } from "@workspace/api-client-react";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -9,6 +10,8 @@ export interface LocalUser {
   email: string;
   phone: string | null;
   accountType: "Single Person" | "Family" | null;
+  /** How they earn. Empty until they have chosen in income mode. */
+  incomeKinds: IncomeKind[];
   role: "user" | "admin";
   subscriptionPlan: string;
   subscriptionExpiry: string | null;

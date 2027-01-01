@@ -43,6 +43,11 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
+DO $$ BEGIN
+  CREATE TYPE income_kind AS ENUM ('business', 'freelance', 'job');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
 -- ── users ──────────────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS users (
@@ -53,6 +58,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash       TEXT,
   phone               TEXT,
   account_type        account_type,
+  income_kinds        TEXT[]      NOT NULL DEFAULT '{}',
   role                user_role   NOT NULL DEFAULT 'user',
   subscription_plan   TEXT        NOT NULL DEFAULT 'free',
   subscription_expiry TIMESTAMPTZ,
@@ -84,6 +90,23 @@ CREATE TABLE IF NOT EXISTS expenses (
   note       TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- ── incomes ────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS incomes (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER       NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind       income_kind   NOT NULL,
+  client     TEXT          NOT NULL,
+  amount     NUMERIC(12,2) NOT NULL,
+  method     TEXT          NOT NULL,
+  work       TEXT,
+  date       DATE          NOT NULL,
+  note       TEXT,
+  created_at TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS incomes_user_date ON incomes (user_id, date);
 
 -- ── pricing_plans ──────────────────────────────────────────────────────────
 
@@ -181,6 +204,7 @@ ALTER TABLE users
   ADD COLUMN IF NOT EXISTS password_hash       TEXT,
   ADD COLUMN IF NOT EXISTS phone               TEXT,
   ADD COLUMN IF NOT EXISTS account_type        account_type,
+  ADD COLUMN IF NOT EXISTS income_kinds        TEXT[]      NOT NULL DEFAULT '{}',
   ADD COLUMN IF NOT EXISTS role                user_role   NOT NULL DEFAULT 'user',
   ADD COLUMN IF NOT EXISTS subscription_plan   TEXT        NOT NULL DEFAULT 'free',
   ADD COLUMN IF NOT EXISTS subscription_expiry TIMESTAMPTZ,

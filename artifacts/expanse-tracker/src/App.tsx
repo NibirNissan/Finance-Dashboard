@@ -24,6 +24,9 @@ import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Landing from "@/pages/landing";
 import Expenses from "@/pages/expenses";
+import Income from "@/pages/income";
+import IncomeClients from "@/pages/income-clients";
+import IncomePayments from "@/pages/income-payments";
 import Insights from "@/pages/insights";
 import Recurring from "@/pages/recurring";
 import Profile from "@/pages/profile";
@@ -32,6 +35,7 @@ import Admin from "@/pages/admin";
 import Onboarding from "@/pages/onboarding";
 import { useLocalUser } from "@/hooks/use-local-user";
 import { ThemeProvider } from "@/hooks/use-theme";
+import { MODE_HOME, rememberedMode } from "@/lib/ledger-mode";
 
 // ── Clerk config (copy verbatim — resolved at runtime from hostname) ──────────
 const clerkPubKey = publishableKeyFromHost(
@@ -164,7 +168,7 @@ function HomeRedirect() {
   const [, navigate] = useLocation();
 
   useEffect(() => {
-    if (isLoaded && isSignedIn) navigate("/dashboard");
+    if (isLoaded && isSignedIn) navigate(MODE_HOME[rememberedMode()]);
   }, [isSignedIn, isLoaded, navigate]);
 
   if (!isLoaded) return null;
@@ -236,6 +240,9 @@ const SHELL_PAGES: Record<string, ComponentType> = {
   "/expenses": Expenses,
   "/insights": Insights,
   "/recurring": Recurring,
+  "/income": Income,
+  "/income/payments": IncomePayments,
+  "/income/clients": IncomeClients,
   "/profile": Profile,
   "/pricing": () => <Pricing inShell />,
 };
