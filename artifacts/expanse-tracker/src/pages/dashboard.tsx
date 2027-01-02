@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalUser } from "@/hooks/use-local-user";
@@ -24,6 +25,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
+  ChevronRight,
   Clock,
   Download,
   Plus,
@@ -122,6 +124,27 @@ export default function Dashboard() {
       })),
     [summary.data, list.data, expenses, allCategories],
   );
+
+  const recentTop = useRef<HTMLDivElement>(null);
+  const filterStrip = useRef<HTMLDivElement>(null);
+  /** From a category's bar to the entries behind it, further down the page. */
+  const showCategory = (category: string) => {
+    // Rendered first: the filtered list changes how far the page can scroll
+    flushSync(() => {
+      setFilter(category);
+      setShowAll(false);
+    });
+    const strip = filterStrip.current;
+    const chip = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (strip && chip) {
+      // Set directly: a second smooth scroll can cancel the page's own
+      const offset = chip.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+      strip.scrollLeft += offset - (strip.clientWidth - chip.offsetWidth) / 2;
+    }
+    chip?.focus({ preventScroll: true });
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    recentTop.current?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+  };
 
   const downloadReport = async () => {
     // Loaded on demand: the PDF library is large and most visits never need it
@@ -291,19 +314,29 @@ export default function Dashboard() {
                 </div>
                 <span className="font-mono text-xs text-muted-foreground">{selectedMonth.replace("-", " / ")}</span>
               </div>
-              <div className="mt-6 grid gap-4">
+              <div className="mt-5 grid gap-1">
                 {grouped.map(({ category, total: amount }) => {
                   const percentage = total ? (amount / total) * 100 : 0;
                   return (
-                    <div key={category} data-testid={`category-row-${category}`}>
-                      <div className="mb-1.5 flex justify-between text-sm">
+                    <button
+                      key={category}
+                      type="button"
+                      onClick={() => showCategory(category)}
+                      data-testid={`category-row-${category}`}
+                      title={`See ${category} expenses`}
+                      className="-mx-2 block rounded-lg px-2 py-2 text-left transition hover:bg-muted/60"
+                    >
+                      <span className="mb-1.5 flex items-center justify-between text-sm">
                         <span className="font-medium">{category}</span>
-                        <span className="font-mono text-xs text-muted-foreground">{money(amount)}</span>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-muted">
-                        <div className="h-full rounded-full transition-all duration-700" style={{ width: `${percentage}%`, backgroundColor: colorOf(category) }} />
-                      </div>
-                    </div>
+                        <span className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
+                          {money(amount)}
+                          <ChevronRight aria-hidden size={14} />
+                        </span>
+                      </span>
+                      <span className="block h-2 overflow-hidden rounded-full bg-muted">
+                        <span className="block h-full rounded-full transition-all duration-700" style={{ width: `${percentage}%`, backgroundColor: colorOf(category) }} />
+                      </span>
+                    </button>
                   );
                 })}
               </div>
@@ -385,17 +418,20 @@ export default function Dashboard() {
             })()}
           </section>
 
+          {/* Scroll target outside the heading, which moves with the scroll */}
+          <div ref={recentTop} className="scroll-mt-[env(safe-area-inset-top)]" />
           <section className="mt-8">
             <div className="flow-row mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[.15em] text-muted-foreground">The paper trail</p>
                  <h2 className="mt-1 font-serif text-2xl sm:text-3xl">Recent expenses</h2>
               </div>
-              <div className="no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-lg bg-muted p-1">
+              <div ref={filterStrip} className="no-scrollbar flex max-w-full gap-1 overflow-x-auto rounded-lg bg-muted p-1">
                 {["All", ...allCategories].map((category) => (
                   <button
                     key={category}
                     onClick={() => setFilter(category)}
+                    aria-pressed={filter === category}
                     data-testid={`button-filter-${category}`}
                     className={`shrink-0 rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${filter === category ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
                   >
