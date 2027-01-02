@@ -35,7 +35,7 @@
 - [x] `/family`: start a family, invite with a link, see what each person spent this month, remove people, leave
 - [x] "Only me / Family" switch above the expense pages once in a family; remembered on the device
 - [x] Existing expenses stay personal; only what is added in the family book is shared. Income is never shared
-- [x] Free on every plan: no plan check is made
+- [ ] Lock behind the paid plan (the owner pays, invited members do not): waits for the plan check from the paid plans work
 
 ### Income (a separate ledger)
 - [x] Expense / Income switch in the sidebar, and above the page on phones; the app reopens in the mode used last on that device (`ledger-mode.ts`)
