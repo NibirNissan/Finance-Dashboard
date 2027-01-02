@@ -3,6 +3,20 @@ import { eq } from "drizzle-orm";
 import { db, usersTable } from "@workspace/db";
 import type { Request, Response, NextFunction } from "express";
 
+const SEEN_EVERY_MS = 60 * 60 * 1000;
+
+/** Emails in ADMIN_EMAILS (comma separated) become admins when they next open the app. */
+const adminEmails = new Set(
+  (process.env.ADMIN_EMAILS ?? "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean),
+);
+
+async function ownsEmail(clerkUserId: string, email: string): Promise<boolean> {
+  const { emailAddresses } = await clerkClient.users.getUser(clerkUserId);
+  return emailAddresses.some(
+    (owned) => owned.emailAddress.toLowerCase() === email.toLowerCase() && owned.verification?.status === "verified",
+  );
+}
+
 type LocalUser = typeof usersTable.$inferSelect;
 
 declare global {
@@ -70,6 +84,21 @@ export async function requireAuth(
     if (localUser.status === "suspended") {
       res.status(403).json({ error: "Your account has been suspended" });
       return;
+    }
+
+    const changes: Partial<typeof usersTable.$inferInsert> = {};
+    if (!localUser.lastSeenAt || Date.now() - localUser.lastSeenAt.getTime() > SEEN_EVERY_MS) {
+      changes.lastSeenAt = new Date();
+    }
+    if (
+      localUser.role !== "admin" &&
+      adminEmails.has(localUser.email.toLowerCase()) &&
+      (await ownsEmail(clerkUserId, localUser.email))
+    ) {
+      changes.role = "admin";
+    }
+    if (Object.keys(changes).length > 0) {
+      [localUser] = await db.update(usersTable).set(changes).where(eq(usersTable.id, localUser.id)).returning();
     }
 
     req.localUser = localUser;

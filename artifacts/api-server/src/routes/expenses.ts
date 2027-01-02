@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
 import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm";
-import { db, expensesTable, categoriesTable } from "@workspace/db";
+import { db, expensesTable, categoriesTable, usersTable } from "@workspace/db";
 import {
   CreateExpenseBody,
+  CreateExpenseQueryParams,
   CreateExpenseResponse,
   CreateLiveCaptionsResponse,
   DeleteExpenseParams,
@@ -10,6 +11,7 @@ import {
   GetExpenseHistoryResponse,
   GetMonthlySummaryQueryParams,
   GetMonthlySummaryResponse,
+  ListExpensesQueryParams,
   ListExpensesResponse,
   ReadSpokenExpensesBody,
   ReadSpokenExpensesResponse,
@@ -18,6 +20,7 @@ import {
   UpdateExpenseResponse,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/auth";
+import { changeableBy, familyIsOpen, openBook } from "../lib/books";
 import { createCaptionPass } from "../lib/liveCaptions";
 import { extractSpokenExpenses, isSpeechAiConfigured } from "../lib/spokenExpenses";
 
@@ -37,15 +40,36 @@ function monthBounds(month: string): { start: string; end: string } {
   };
 }
 
+const NO_FAMILY = { error: "You are not in a family" };
+
+/** Names who added an entry, in the family book only. */
+function withAdder(
+  expense: typeof expensesTable.$inferSelect,
+  adder: { id: number; name: string } | null,
+) {
+  return expense.familyId !== null && adder ? { ...expense, addedBy: { id: adder.id, name: adder.name } } : expense;
+}
+
 router.get("/expenses", requireAuth, async (req, res): Promise<void> => {
-  const userId = req.localUser!.id;
-  const expenses = await db
-    .select()
+  const query = ListExpensesQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: query.error.message });
+    return;
+  }
+  const book = await openBook(req.localUser!.id, query.data.book);
+  if (!book) {
+    res.status(404).json(NO_FAMILY);
+    return;
+  }
+
+  const rows = await db
+    .select({ expense: expensesTable, adder: { id: usersTable.id, name: usersTable.name } })
     .from(expensesTable)
-    .where(eq(expensesTable.userId, userId))
+    .leftJoin(usersTable, eq(usersTable.id, expensesTable.userId))
+    .where(book.entries)
     .orderBy(desc(expensesTable.date), desc(expensesTable.createdAt));
 
-  res.json(ListExpensesResponse.parse(expenses));
+  res.json(ListExpensesResponse.parse(rows.map(({ expense, adder }) => withAdder(expense, adder))));
 });
 
 router.post("/expenses", requireAuth, async (req, res): Promise<void> => {
@@ -54,17 +78,32 @@ router.post("/expenses", requireAuth, async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  const query = CreateExpenseQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: query.error.message });
+    return;
+  }
+  const book = await openBook(req.localUser!.id, query.data.book);
+  if (!book) {
+    res.status(404).json(NO_FAMILY);
+    return;
+  }
+  if (book.familyId !== null && !(await familyIsOpen(book.familyId))) {
+    res.status(402).json({ error: "The family's plan has ended", code: "upgrade_required", feature: "family" });
+    return;
+  }
 
   const [expense] = await db
     .insert(expensesTable)
     .values({
       ...parsed.data,
       userId: req.localUser!.id,
+      familyId: book.familyId,
       date: parsed.data.date.toISOString().slice(0, 10),
     })
     .returning();
 
-  res.status(201).json(CreateExpenseResponse.parse(expense));
+  res.status(201).json(CreateExpenseResponse.parse(withAdder(expense, req.localUser!)));
 });
 
 // Everyone shares one free AI quota, so one person can't use it all up.
@@ -160,7 +199,7 @@ router.patch("/expenses/:id", requireAuth, async (req, res): Promise<void> => {
     .where(
       and(
         eq(expensesTable.id, params.data.id),
-        eq(expensesTable.userId, req.localUser!.id),
+        await changeableBy(req.localUser!.id),
       ),
     )
     .returning();
@@ -170,7 +209,11 @@ router.patch("/expenses/:id", requireAuth, async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(UpdateExpenseResponse.parse(expense));
+  // A family's owner can change what someone else added, and it stays theirs
+  const [adder] = expense.familyId !== null && expense.userId !== null
+    ? await db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable).where(eq(usersTable.id, expense.userId))
+    : [];
+  res.json(UpdateExpenseResponse.parse(withAdder(expense, adder ?? null)));
 });
 
 router.delete("/expenses/:id", requireAuth, async (req, res): Promise<void> => {
@@ -185,7 +228,7 @@ router.delete("/expenses/:id", requireAuth, async (req, res): Promise<void> => {
     .where(
       and(
         eq(expensesTable.id, params.data.id),
-        eq(expensesTable.userId, req.localUser!.id),
+        await changeableBy(req.localUser!.id),
       ),
     )
     .returning({ id: expensesTable.id });
@@ -215,7 +258,11 @@ router.get(
       return;
     }
 
-    const userId = req.localUser!.id;
+    const book = await openBook(req.localUser!.id, parsedParams.data.book);
+    if (!book) {
+      res.status(404).json(NO_FAMILY);
+      return;
+    }
     const toMonth = parsedParams.data.to ?? currentMonth();
     const fromMonth = (() => {
       if (parsedParams.data.from) return parsedParams.data.from;
@@ -268,7 +315,7 @@ router.get(
       .from(expensesTable)
       .where(
         and(
-          eq(expensesTable.userId, userId),
+          book.entries,
           gte(expensesTable.date, start),
           lt(expensesTable.date, end),
         ),
@@ -329,11 +376,15 @@ router.get(
       return;
     }
 
-    const userId = req.localUser!.id;
+    const book = await openBook(req.localUser!.id, parsedParams.data.book);
+    if (!book) {
+      res.status(404).json(NO_FAMILY);
+      return;
+    }
     const month = parsedParams.data.month ?? currentMonth();
     const { start, end } = monthBounds(month);
     const where = and(
-      eq(expensesTable.userId, userId),
+      book.entries,
       gte(expensesTable.date, start),
       lt(expensesTable.date, end),
     );

@@ -2,11 +2,16 @@ import { m } from "framer-motion";
 import { Pencil, Trash2 } from "lucide-react";
 import type { Expense } from "@workspace/api-client-react";
 import { useExpenseEditor } from "@/components/expense-editor";
+import { useBook } from "@/hooks/use-book";
+import { useLocalUser } from "@/hooks/use-local-user";
 import { categoryTint, money, prettyDate } from "@/lib/expense-format";
 
 /** One ledger line. Key it with `rowKeyOf(expense.id)` so it stays put while saving. */
 export function ExpenseRow({ expense }: { expense: Expense }) {
   const { colorOf, rowKeyOf, highlighted, openEdit, askDelete } = useExpenseEditor();
+  const { canChange } = useBook();
+  const { user } = useLocalUser();
+  const { addedBy } = expense;
   const saving = expense.id < 0;
   const color = colorOf(expense.category);
   const rowKey = rowKeyOf(expense.id);
@@ -27,17 +32,18 @@ export function ExpenseRow({ expense }: { expense: Expense }) {
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{expense.title}</p>
           {expense.note && <p className="truncate text-xs text-muted-foreground">{expense.note}</p>}
-          <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
             <span>{expense.category || "No category"}</span><span className="size-1 rounded-full bg-border" /><span className="whitespace-nowrap">{saving ? "Saving…" : prettyDate(expense.date)}</span>
+            {addedBy && <><span className="size-1 rounded-full bg-border" /><span data-testid="text-added-by" className="truncate">{addedBy.id === user?.id ? "You" : addedBy.name}</span></>}
           </div>
         </div>
         {/* On phones the buttons go under the amount, which leaves the name its room */}
         <div className="flex shrink-0 flex-col items-end gap-1 md:flex-row md:items-center md:gap-3">
           <span className="whitespace-nowrap font-mono text-sm font-medium">{money(expense.amount)}</span>
-          <div className={`-mb-2 -mr-2 flex gap-1 transition md:m-0 ${saving ? "invisible" : "md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"}`}>
+          {canChange(expense) && <div className={`-mb-2 -mr-2 flex gap-1 transition md:m-0 ${saving ? "invisible" : "md:opacity-0 md:focus-within:opacity-100 md:group-hover:opacity-100"}`}>
             <button onClick={() => openEdit(expense)} aria-label={`Edit ${expense.title}`} data-testid={`button-edit-expense-${expense.id}`} className="grid size-9 place-items-center rounded-md text-muted-foreground transition hover:bg-muted hover:text-foreground"><Pencil size={15} /></button>
             <button onClick={() => askDelete(expense)} aria-label={`Delete ${expense.title}`} data-testid={`button-delete-expense-${expense.id}`} className="grid size-9 place-items-center rounded-md text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive"><Trash2 size={15} /></button>
-          </div>
+          </div>}
         </div>
       </div>
     </m.div>

@@ -4,6 +4,7 @@ import { Mic, Plus, RefreshCw } from "lucide-react";
 import { useExpenseEditor } from "@/components/expense-editor";
 import { useIncomeEditor } from "@/components/income-editor";
 import { ThemeMenu } from "@/components/theme-menu";
+import { useBook } from "@/hooks/use-book";
 import { useLocalUser } from "@/hooks/use-local-user";
 import { useLedgerMode } from "@/lib/ledger-mode";
 
@@ -22,9 +23,11 @@ export function PageHeader({
   const { user } = useLocalUser();
   const expenses = useExpenseEditor();
   const incomes = useIncomeEditor();
+  const { readOnly } = useBook();
   const isIncome = useLedgerMode() === "income";
   // Before choosing how they earn, there is nothing to add yet
-  const hasAdd = showAdd && !(isIncome && incomes.kinds.length === 0);
+  // and a family book without a plan can only be read
+  const hasAdd = showAdd && !(!isIncome && readOnly) && !(isIncome && incomes.kinds.length === 0);
 
   return (
     <header className="border-b border-border/70 px-4 py-5 sm:px-5 md:px-10 md:py-7">

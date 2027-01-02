@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ExpenseType } from './expenseType';
+import type { Person } from './person';
 
 export interface Expense {
   id: number;
@@ -20,4 +21,6 @@ export interface Expense {
      */
   note?: string | null;
   createdAt: Date;
+  /** Who added it. Only sent for the family book. */
+  addedBy?: Person;
 }

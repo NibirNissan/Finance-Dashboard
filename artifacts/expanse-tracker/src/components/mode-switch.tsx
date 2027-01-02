@@ -1,5 +1,6 @@
 import { Link } from "wouter";
-import { HandCoins, ReceiptText } from "lucide-react";
+import { HandCoins, Lock, ReceiptText } from "lucide-react";
+import { useFeature } from "@/hooks/use-feature";
 import { MODE_HOME } from "@/lib/ledger-mode";
 import type { LedgerMode } from "@/lib/ledger-mode";
 
@@ -10,6 +11,7 @@ const MODES = [
 
 /** Moves between the two ledgers. `dark` is for the sidebar. */
 export function ModeSwitch({ mode, dark = false }: { mode: LedgerMode; dark?: boolean }) {
+  const hasIncome = useFeature("income");
   return (
     <nav
       aria-label="Expense or income"
@@ -34,7 +36,7 @@ export function ModeSwitch({ mode, dark = false }: { mode: LedgerMode; dark?: bo
             style={dark && active ? { color: "hsl(var(--sidebar-primary-foreground))" } : undefined}
             className={`relative flex items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold outline-none transition-colors duration-300 focus-visible:ring-2 focus-visible:ring-ring ${dark ? "h-9" : "h-11"} ${color}`}
           >
-            <Icon size={15} />
+            {to === "income" && !hasIncome ? <Lock size={14} aria-label="Paid plan" /> : <Icon size={15} />}
             {label}
           </Link>
         );

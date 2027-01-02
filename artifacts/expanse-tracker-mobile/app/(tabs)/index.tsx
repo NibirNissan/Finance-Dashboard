@@ -171,7 +171,7 @@ export default function ExpensesScreen() {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
 
-  const { data: expenses = [], isLoading, isError, refetch, isRefetching } = useListExpenses({
+  const { data: expenses = [], isLoading, isError, refetch, isRefetching } = useListExpenses(undefined, {
     query: { queryKey: ['expenses'] },
   });
 

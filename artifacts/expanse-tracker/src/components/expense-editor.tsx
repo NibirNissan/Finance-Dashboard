@@ -16,6 +16,8 @@ import { ConfirmRemove } from "@/components/confirm-remove";
 import { ExpenseSheet } from "@/components/expense-sheet";
 import { VoiceSheet } from "@/components/voice-sheet";
 import { ToastAction } from "@/components/ui/toast";
+import { bookParams, useBook } from "@/hooks/use-book";
+import { useLocalUser } from "@/hooks/use-local-user";
 import { toast } from "@/hooks/use-toast";
 import {
   DEFAULT_CATEGORIES,
@@ -73,6 +75,12 @@ export function ExpenseEditorProvider({
   children: ReactNode;
 }) {
   const queryClient = useQueryClient();
+  const { user } = useLocalUser();
+  const { book, readOnly } = useBook();
+  // A save keeps the values it started with, so switching books midway can't misplace it
+  const params = bookParams(book);
+  const listKey = getListExpensesQueryKey(params);
+  const addedBy = book === "family" && user ? { id: user.id, name: user.name } : undefined;
   const [sheet, setSheet] = useState<{
     open: boolean;
     key: number;
@@ -92,9 +100,7 @@ export function ExpenseEditorProvider({
     queryFn: async () => { const r = await fetch(`${BASE_URL}/api/categories`); if (!r.ok) throw new Error(`Categories fetch failed: ${r.status}`); return r.json(); },
     staleTime: 60_000,
   });
-  const list = useListExpenses({
-    query: { queryKey: getListExpensesQueryKey() },
-  });
+  const list = useListExpenses(params, { query: { queryKey: listKey } });
   // What can be picked for a new expense
   const categories = useMemo(
     () => (fetchedCategories.length > 0 ? fetchedCategories.map((c) => c.name) : DEFAULT_CATEGORIES),
@@ -141,7 +147,7 @@ export function ExpenseEditorProvider({
   const highlighted = useRef(new Set<number>());
 
   const setExpenses = (change: (before: Expense[]) => Expense[]) =>
-    queryClient.setQueryData<Expense[]>(getListExpensesQueryKey(), (before) => change(before ?? []));
+    queryClient.setQueryData<Expense[]>(listKey, (before) => change(before ?? []));
 
   /** Refetching while another save is under way would drop its row from the list. */
   const settle = () => {
@@ -162,7 +168,7 @@ export function ExpenseEditorProvider({
     savesInFlight.current += 1;
     try {
       await deleteExpense(expense.id);
-      await queryClient.cancelQueries({ queryKey: getListExpensesQueryKey() });
+      await queryClient.cancelQueries({ queryKey: listKey, exact: true });
       setExpenses((before) => before.filter((item) => item.id !== expense.id));
       return true;
     } catch {
@@ -184,6 +190,7 @@ export function ExpenseEditorProvider({
     const optimistic: Expense = {
       id: editing?.id ?? tempId,
       createdAt: editing?.createdAt ?? new Date().toISOString(),
+      addedBy: editing ? editing.addedBy : addedBy,
       ...input,
       type: draft.type,
     };
@@ -193,7 +200,7 @@ export function ExpenseEditorProvider({
 
     savesInFlight.current += 1;
     try {
-      await queryClient.cancelQueries({ queryKey: getListExpensesQueryKey() });
+      await queryClient.cancelQueries({ queryKey: listKey, exact: true });
       setExpenses((before) =>
         editing
           ? before.map((item) => (item.id === editing.id ? optimistic : item))
@@ -201,7 +208,7 @@ export function ExpenseEditorProvider({
       );
       const saved = editing
         ? await updateExpense(editing.id, input)
-        : await createExpense(input);
+        : await createExpense(input, params);
       if (!editing) rowKeys.current.set(saved.id, tempId);
       setExpenses((before) => before.map((item) => (item.id === optimistic.id ? saved : item)));
       toast({
@@ -245,6 +252,7 @@ export function ExpenseEditorProvider({
       const optimistic: Expense = {
         id: nextTempId.current--,
         createdAt: new Date().toISOString(),
+        addedBy,
         ...input,
         type: draft.type,
       };
@@ -255,14 +263,14 @@ export function ExpenseEditorProvider({
     setLanded({ month: entries[0].input.date.slice(0, 7), category: entries[0].input.category });
 
     savesInFlight.current += 1;
-    await queryClient.cancelQueries({ queryKey: getListExpensesQueryKey() });
+    await queryClient.cancelQueries({ queryKey: listKey, exact: true });
     setExpenses((before) => [...entries.map((entry) => entry.optimistic), ...before]);
     const saved: Expense[] = [];
     const failed: ExpenseDraft[] = [];
     await Promise.all(
       entries.map(async ({ draft, input, optimistic }) => {
         try {
-          const expense = await createExpense(input);
+          const expense = await createExpense(input, params);
           rowKeys.current.set(expense.id, optimistic.id);
           setExpenses((before) => before.map((item) => (item.id === optimistic.id ? expense : item)));
           saved.push(expense);
@@ -316,6 +324,10 @@ export function ExpenseEditorProvider({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [shortcut]);
 
+  /** Some empty pages still offer to add. */
+  const sayReadOnly = () =>
+    void toast({ title: "The family book can only be read", description: "Its owner needs a paid plan to open it again." });
+
   const colorOf = (category: string) =>
     categoryColorMap[category] ?? getCategoryColor(category, 0);
 
@@ -325,8 +337,8 @@ export function ExpenseEditorProvider({
         list,
         allCategories,
         colorOf,
-        openAdd: (draft) => openAdd(draft),
-        openVoice: () => openVoice(),
+        openAdd: (draft) => (readOnly ? sayReadOnly() : openAdd(draft)),
+        openVoice: () => (readOnly ? sayReadOnly() : openVoice()),
         openEdit: (expense) => openEdit(expense),
         askDelete: setDeleting,
         refresh,

@@ -5,8 +5,14 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { Book } from './book';
+import type { BookParameter } from './bookParameter';
 
 export type GetExpenseHistoryParams = {
+/**
+ * The person's own expenses, or the ones shared with their family. Defaults to personal.
+ */
+book?: BookParameter;
 /**
  * Start month in YYYY-MM format. Defaults to 6 months ago.
  * @pattern ^\d{4}-\d{2}$

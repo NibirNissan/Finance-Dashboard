@@ -1,7 +1,10 @@
 import { Router, type IRouter } from "express";
 import { z } from "zod";
-import { count, desc, eq, ne, and, gt, isNull } from "drizzle-orm";
+import { count, desc, eq, ne, and, gt, inArray, isNull, lt, sql } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db, usersTable, expensesTable, adminLogsTable, paymentRequestsTable, pricingPlansTable } from "@workspace/db";
+import { FREE_PLAN, addMonths, planIsActive, renewedExpiry } from "../lib/plans";
 import { requireAuth } from "../middlewares/auth";
 import { requireAdmin } from "../middlewares/admin";
 
@@ -19,6 +22,8 @@ function publicUser(user: typeof usersTable.$inferSelect) {
     role: user.role,
     subscriptionPlan: user.subscriptionPlan,
     subscriptionExpiry: user.subscriptionExpiry?.toISOString() ?? null,
+    planActive: planIsActive(user),
+    lastSeenAt: user.lastSeenAt?.toISOString() ?? null,
     status: user.status,
     createdAt: user.createdAt.toISOString(),
   };
@@ -30,41 +35,90 @@ async function insertLog(adminId: number, actionType: string, description: strin
 
 // ── Stats ─────────────────────────────────────────────────────────────────────
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MONTHS_SHOWN = 12;
+
 router.get("/admin/stats", requireAuth, requireAdmin, async (_req, res): Promise<void> => {
   const now = new Date();
+  const daysAgo = (days: number) => new Date(now.getTime() - days * DAY_MS);
+  const paying = and(ne(usersTable.subscriptionPlan, FREE_PLAN), gt(usersTable.subscriptionExpiry, now));
+  const countWhere = (condition: SQL | undefined) => sql<number>`count(*) filter (where ${condition})`.mapWith(Number);
+  // Months as they are in Bangladesh, whatever the server's clock is set to
+  const monthIn = (column: SQL | AnyPgColumn) => sql<string>`to_char(${column} at time zone 'Asia/Dhaka', 'YYYY-MM')`;
+  const paidAt = sql`coalesce(${paymentRequestsTable.reviewedAt}, ${paymentRequestsTable.createdAt})`;
 
-  const [{ totalUsers }] = await db
-    .select({ totalUsers: count() })
-    .from(usersTable);
+  const [[people], byPlan, signups, revenue, [{ pending }]] = await Promise.all([
+    db
+      .select({
+        total: count(),
+        newThisMonth: countWhere(gt(usersTable.createdAt, daysAgo(30))),
+        activeToday: countWhere(gt(usersTable.lastSeenAt, daysAgo(1))),
+        activeWeek: countWhere(gt(usersTable.lastSeenAt, daysAgo(7))),
+        activeMonth: countWhere(gt(usersTable.lastSeenAt, daysAgo(30))),
+        paying: countWhere(paying),
+        expiringSoon: countWhere(and(paying, lt(usersTable.subscriptionExpiry, daysAgo(-7)))),
+      })
+      .from(usersTable),
+    db
+      .select({ slug: usersTable.subscriptionPlan, people: count() })
+      .from(usersTable)
+      .where(paying)
+      .groupBy(usersTable.subscriptionPlan),
+    db.select({ month: monthIn(usersTable.createdAt), people: count() }).from(usersTable).groupBy(sql`1`),
+    db
+      .select({
+        month: monthIn(paidAt),
+        taka: sql<number>`sum(${paymentRequestsTable.amount})`.mapWith(Number),
+        payments: count(),
+      })
+      .from(paymentRequestsTable)
+      .where(eq(paymentRequestsTable.status, "approved"))
+      .groupBy(sql`1`),
+    db.select({ pending: count() }).from(paymentRequestsTable).where(eq(paymentRequestsTable.status, "pending")),
+  ]);
 
-  const activeSubscriberRows = await db
-    .select({ plan: usersTable.subscriptionPlan, cnt: count() })
-    .from(usersTable)
-    .where(
-      and(
-        ne(usersTable.subscriptionPlan, "free"),
-        gt(usersTable.subscriptionExpiry, now),
-      ),
-    )
-    .groupBy(usersTable.subscriptionPlan);
+  const thisMonth = new Date(now.getTime() + 6 * 60 * 60 * 1000);
+  const months = Array.from({ length: MONTHS_SHOWN }, (_, index) => {
+    const month = new Date(Date.UTC(thisMonth.getUTCFullYear(), thisMonth.getUTCMonth() - MONTHS_SHOWN + 1 + index, 1))
+      .toISOString()
+      .slice(0, 7);
+    return {
+      month,
+      revenue: revenue.find((row) => row.month === month)?.taka ?? 0,
+      signups: signups.find((row) => row.month === month)?.people ?? 0,
+    };
+  });
 
-  const activeSubscribers = activeSubscriberRows.reduce((sum, r) => sum + Number(r.cnt), 0);
-  const monthlyCount = Number(activeSubscriberRows.find((r) => r.plan === "monthly")?.cnt ?? 0);
-  const yearlyCount = Number(activeSubscriberRows.find((r) => r.plan === "yearly")?.cnt ?? 0);
-  const totalRevenue = monthlyCount * 100 + yearlyCount * 500;
-
-  res.json({ totalUsers: Number(totalUsers), activeSubscribers, totalRevenue });
+  res.json({
+    people,
+    byPlan,
+    pendingPayments: pending,
+    totalRevenue: revenue.reduce((sum, row) => sum + row.taka, 0),
+    paymentCount: revenue.reduce((sum, row) => sum + row.payments, 0),
+    months,
+  });
 });
 
 // ── Users ─────────────────────────────────────────────────────────────────────
 
 router.get("/admin/users", requireAuth, requireAdmin, async (_req, res): Promise<void> => {
-  const users = await db
-    .select()
-    .from(usersTable)
-    .orderBy(usersTable.createdAt);
+  const [users, entries, paid] = await Promise.all([
+    db.select().from(usersTable).orderBy(desc(usersTable.createdAt)),
+    db.select({ userId: expensesTable.userId, entries: count() }).from(expensesTable).groupBy(expensesTable.userId),
+    db
+      .select({ userId: paymentRequestsTable.userId, taka: sql<number>`sum(${paymentRequestsTable.amount})`.mapWith(Number) })
+      .from(paymentRequestsTable)
+      .where(eq(paymentRequestsTable.status, "approved"))
+      .groupBy(paymentRequestsTable.userId),
+  ]);
+  const entriesOf = new Map(entries.map((row) => [row.userId, row.entries]));
+  const paidBy = new Map(paid.map((row) => [row.userId, row.taka]));
 
-  res.json(users.map(publicUser));
+  res.json(users.map((user) => ({
+    ...publicUser(user),
+    expenseCount: entriesOf.get(user.id) ?? 0,
+    totalPaid: paidBy.get(user.id) ?? 0,
+  })));
 });
 
 router.post(
@@ -103,50 +157,39 @@ router.post(
   },
 );
 
-const UpgradeBody = z.object({
-  plan: z.enum(["monthly", "yearly"]),
+const PlanChangeBody = z.union([
+  z.object({ plan: z.literal(FREE_PLAN) }),
+  z.object({ plan: z.string().min(1).max(40), expiry: z.coerce.date() }),
+]);
+
+// Gives, extends or ends a plan by hand. No payment is recorded, so revenue stays as it is.
+router.put("/admin/user/:id/plan", requireAuth, requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(String(req.params.id), 10);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid user ID" }); return; }
+  const parsed = PlanChangeBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: "Pick a plan and the day it ends" }); return; }
+
+  const { plan } = parsed.data;
+  const expiry = "expiry" in parsed.data ? parsed.data.expiry : null;
+  if (expiry) {
+    const [known] = await db.select({ id: pricingPlansTable.id }).from(pricingPlansTable).where(eq(pricingPlansTable.slug, plan)).limit(1);
+    if (!known) { res.status(404).json({ error: "Plan not found" }); return; }
+  }
+
+  const [user] = await db
+    .update(usersTable)
+    .set({ subscriptionPlan: plan, subscriptionExpiry: expiry })
+    .where(eq(usersTable.id, id))
+    .returning();
+  if (!user) { res.status(404).json({ error: "User not found" }); return; }
+
+  await insertLog(
+    req.localUser!.id,
+    "change_plan",
+    `Set "${user.name}" to ${plan}${expiry ? ` until ${expiry.toISOString().slice(0, 10)}` : ""}`,
+  );
+  res.json(publicUser(user));
 });
-
-router.post(
-  "/admin/user/:id/upgrade",
-  requireAuth,
-  requireAdmin,
-  async (req, res): Promise<void> => {
-    const id = parseInt(String(req.params.id), 10);
-    if (isNaN(id)) { res.status(400).json({ error: "Invalid user ID" }); return; }
-
-    const parsed = UpgradeBody.safeParse(req.body);
-    if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
-
-    const { plan } = parsed.data;
-    const expiry = new Date();
-    if (plan === "monthly") expiry.setMonth(expiry.getMonth() + 1);
-    else expiry.setFullYear(expiry.getFullYear() + 1);
-
-    const [existing] = await db
-      .select({ name: usersTable.name })
-      .from(usersTable)
-      .where(eq(usersTable.id, id))
-      .limit(1);
-
-    const [user] = await db
-      .update(usersTable)
-      .set({ subscriptionPlan: plan, subscriptionExpiry: expiry })
-      .where(eq(usersTable.id, id))
-      .returning();
-
-    if (!user) { res.status(404).json({ error: "User not found" }); return; }
-
-    // Activity log
-    await insertLog(
-      req.localUser!.id,
-      "upgrade_user",
-      `Manually upgraded "${existing?.name ?? `user #${id}`}" to ${plan} plan`,
-    );
-
-    res.json(publicUser(user));
-  },
-);
 
 // ── Activity Logs ─────────────────────────────────────────────────────────────
 
@@ -176,6 +219,8 @@ router.get("/admin/payments", requireAuth, requireAdmin, async (_req, res): Prom
       id: paymentRequestsTable.id,
       userId: paymentRequestsTable.userId,
       planId: paymentRequestsTable.planId,
+      amount: paymentRequestsTable.amount,
+      reviewNote: paymentRequestsTable.reviewNote,
       paymentMethod: paymentRequestsTable.paymentMethod,
       senderNumber: paymentRequestsTable.senderNumber,
       trxId: paymentRequestsTable.trxId,
@@ -196,79 +241,71 @@ router.get("/admin/payments", requireAuth, requireAdmin, async (_req, res): Prom
   res.json(rows.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })));
 });
 
+// Also takes a payment that was rejected by mistake: its transaction ID can't be sent again
 router.post("/admin/payments/:id/approve", requireAuth, requireAdmin, async (req, res): Promise<void> => {
   const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid ID" }); return; }
 
-  // Pre-fetch plan outside the transaction so we can return 404 before acquiring locks
-  const [pr] = await db
-    .select()
-    .from(paymentRequestsTable)
-    .where(eq(paymentRequestsTable.id, id))
-    .limit(1);
-
-  if (!pr) { res.status(404).json({ error: "Payment request not found" }); return; }
-  if (pr.status !== "pending") { res.status(409).json({ error: "Request already processed" }); return; }
-
-  const [plan] = await db
-    .select()
-    .from(pricingPlansTable)
-    .where(eq(pricingPlansTable.id, pr.planId))
-    .limit(1);
-
-  if (!plan) { res.status(404).json({ error: "Plan not found" }); return; }
-
-  const expiry = new Date();
-  expiry.setMonth(expiry.getMonth() + plan.durationInMonths);
-
-  // Atomically mark request approved + activate subscription
-  await db.transaction(async (tx) => {
-    const [updated] = await tx
+  const approved = await db.transaction(async (tx) => {
+    const [payment] = await tx
       .update(paymentRequestsTable)
-      .set({ status: "approved" })
-      .where(and(eq(paymentRequestsTable.id, id), eq(paymentRequestsTable.status, "pending")))
-      .returning({ id: paymentRequestsTable.id });
+      .set({ status: "approved", reviewNote: "", reviewedBy: req.localUser!.id, reviewedAt: new Date() })
+      .where(and(eq(paymentRequestsTable.id, id), inArray(paymentRequestsTable.status, ["pending", "rejected"])))
+      .returning();
+    if (!payment) return null;
 
-    if (!updated) throw new Error("Request was already processed by another admin");
-
+    const [plan] = await tx.select().from(pricingPlansTable).where(eq(pricingPlansTable.id, payment.planId));
+    // Locked, so two payments approved at once both add their time
+    const [user] = await tx.select().from(usersTable).where(eq(usersTable.id, payment.userId)).for("update");
     await tx
       .update(usersTable)
-      .set({ subscriptionPlan: plan.slug, subscriptionExpiry: expiry })
-      .where(eq(usersTable.id, pr.userId));
+      .set({ subscriptionPlan: plan.slug, subscriptionExpiry: renewedExpiry(user, plan.durationInMonths) })
+      .where(eq(usersTable.id, user.id));
+    return { payment, plan, user };
   });
 
-  await insertLog(req.localUser!.id, "approve_payment", `Approved payment request #${id} (trxId: ${pr.trxId}) — upgraded user #${pr.userId} to ${plan.slug}`);
+  if (!approved) { res.status(409).json({ error: "This payment is already approved, or no longer exists" }); return; }
 
+  const { payment, plan, user } = approved;
+  await insertLog(req.localUser!.id, "approve_payment", `Approved ৳${payment.amount} from "${user.name}" (TrxID ${payment.trxId}) for ${plan.planName}`);
   res.json({ ok: true });
 });
 
+const RejectBody = z.object({ note: z.string().trim().max(200).default("") });
+
+// Also takes an approved payment back, along with the time it gave
 router.post("/admin/payments/:id/reject", requireAuth, requireAdmin, async (req, res): Promise<void> => {
   const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid ID" }); return; }
+  const parsed = RejectBody.safeParse(req.body ?? {});
+  if (!parsed.success) { res.status(400).json({ error: "The reason is too long" }); return; }
 
-  const [pr] = await db
-    .select()
-    .from(paymentRequestsTable)
-    .where(eq(paymentRequestsTable.id, id))
-    .limit(1);
+  const rejected = await db.transaction(async (tx) => {
+    const [before] = await tx.select().from(paymentRequestsTable).where(eq(paymentRequestsTable.id, id)).for("update");
+    if (!before || before.status === "rejected") return null;
+    await tx
+      .update(paymentRequestsTable)
+      .set({ status: "rejected", reviewNote: parsed.data.note, reviewedBy: req.localUser!.id, reviewedAt: new Date() })
+      .where(eq(paymentRequestsTable.id, id));
 
-  if (!pr) { res.status(404).json({ error: "Payment request not found" }); return; }
-  if (pr.status !== "pending") { res.status(409).json({ error: "Request already processed" }); return; }
+    const [user] = await tx.select().from(usersTable).where(eq(usersTable.id, before.userId)).for("update");
+    if (before.status === "approved" && user.subscriptionExpiry) {
+      const [plan] = await tx.select().from(pricingPlansTable).where(eq(pricingPlansTable.id, before.planId));
+      const expiry = addMonths(user.subscriptionExpiry, -plan.durationInMonths);
+      const stillPaid = expiry > new Date();
+      await tx
+        .update(usersTable)
+        .set(stillPaid ? { subscriptionExpiry: expiry } : { subscriptionPlan: FREE_PLAN, subscriptionExpiry: null })
+        .where(eq(usersTable.id, user.id));
+    }
+    return { before, user };
+  });
 
-  // Conditional update — only succeeds if status is still pending (prevents approve/reject race)
-  const [updated] = await db
-    .update(paymentRequestsTable)
-    .set({ status: "rejected" })
-    .where(and(eq(paymentRequestsTable.id, id), eq(paymentRequestsTable.status, "pending")))
-    .returning({ id: paymentRequestsTable.id });
+  if (!rejected) { res.status(409).json({ error: "This payment is already rejected, or no longer exists" }); return; }
 
-  if (!updated) {
-    res.status(409).json({ error: "Request was already processed by another admin" });
-    return;
-  }
-
-  await insertLog(req.localUser!.id, "reject_payment", `Rejected payment request #${id} (trxId: ${pr.trxId}) for user #${pr.userId}`);
-
+  const { before, user } = rejected;
+  const verb = before.status === "approved" ? "Took back" : "Rejected";
+  await insertLog(req.localUser!.id, "reject_payment", `${verb} ৳${before.amount} from "${user.name}" (TrxID ${before.trxId})${parsed.data.note ? `: ${parsed.data.note}` : ""}`);
   res.json({ ok: true });
 });
 

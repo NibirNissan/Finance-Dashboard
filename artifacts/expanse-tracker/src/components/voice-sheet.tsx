@@ -4,6 +4,7 @@ import { readSpokenExpenses } from "@workspace/api-client-react";
 import type { SpokenExpense } from "@workspace/api-client-react";
 import { ArrowLeft, Loader2, Mic, Square, Trash2 } from "lucide-react";
 import { AppSheet } from "@/components/app-sheet";
+import { SharedNote } from "@/components/book-switch";
 import { canRecord, useRecorder } from "@/hooks/use-recorder";
 import type { Recording } from "@/hooks/use-recorder";
 import { useSpeech } from "@/hooks/use-speech";
@@ -55,6 +56,7 @@ export function VoiceSheet(props: VoiceSheetProps) {
       title="Add by voice"
       closeTestId="button-close-voice"
     >
+      <SharedNote />
       <VoiceForm key={props.formKey} {...props} />
     </AppSheet>
   );

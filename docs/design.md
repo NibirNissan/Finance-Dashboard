@@ -135,8 +135,8 @@ The public landing page (`/`) uses the same warm-cream background (`#F5F0E8`) an
 
 ## Pricing Page
 
-Three-tier layout in a responsive grid (`md:grid-cols-3`). The **last active paid plan** is auto-highlighted with the dark card + "Best Value" badge treatment. Plans are rendered dynamically from the database.
+Free and the plans from the database side by side. A plan with a label (`badge`), such as "Save 30%", gets the dark card.
 
 ## Admin Panel
 
-Dark header (`bg-stone-900`) + tabbed navigation (`border-b border-stone-200 bg-white`). Tabs: Users | Pricing Manager | Category Manager | Global Settings. Content area uses the standard cream background.
+Dark header (`bg-stone-900`) + tabbed navigation (`border-b border-stone-200 bg-white`). Tabs: Overview | Users | Payments | Pricing | Design | Categories | Settings | Activity Logs. Content area uses the standard cream background.

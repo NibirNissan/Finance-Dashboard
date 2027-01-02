@@ -6,20 +6,33 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './book';
+export * from './bookParameter';
 export * from './categoryTotal';
+export * from './createExpenseParams';
 export * from './errorResponse';
 export * from './expense';
 export * from './expenseInput';
 export * from './expenseInputType';
 export * from './expenseType';
+export * from './family';
+export * from './familyInput';
+export * from './familyInvite';
+export * from './familyInvitePreview';
+export * from './familyMember';
+export * from './familyRole';
 export * from './getExpenseHistoryParams';
 export * from './getMonthlySummaryParams';
 export * from './healthStatus';
 export * from './income';
 export * from './incomeInput';
 export * from './incomeKind';
+export * from './joinFamilyInput';
+export * from './listExpensesParams';
 export * from './liveCaptions';
 export * from './monthlySummary';
+export * from './myFamily';
+export * from './person';
 export * from './spokenExpense';
 export * from './spokenExpenses';
 export * from './spokenExpensesInput';

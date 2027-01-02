@@ -31,6 +31,12 @@
 - [x] Delete expense with confirmation modal
 - [x] Add by voice (Bangla or English): the recording goes to `POST /api/expenses/from-speech`, where Gemini listens to it and picks out items and prices (a second model steps in when the first is out of quota), and nothing is saved until the person confirms the summary. While recording, the words show live: the browser streams the microphone to Gemini Live with a one-time token from `POST /api/expenses/live-captions` (`live-captions.ts`); these captions are only feedback and fail silently. Without `GEMINI_API_KEY`, or when Gemini fails, `spoken-expenses.ts` reads typed text or the browser's own speech recognition with built-in rules
 
+### Family sharing
+- [x] `/family`: start a family, invite with a link, see what each person spent this month, remove people, leave
+- [x] "Only me / Family" switch above the expense pages once in a family; remembered on the device
+- [x] Existing expenses stay personal; only what is added in the family book is shared. Income is never shared
+- [x] Only the owner needs a paid plan; invited members join free. Without it the family book is read-only, and nothing is deleted
+
 ### Income (a separate ledger)
 - [x] Expense / Income switch in the sidebar, and above the page on phones; the app reopens in the mode used last on that device (`ledger-mode.ts`)
 - [x] Income lives in its own `incomes` table and `/api/incomes` routes and never enters expense totals
@@ -55,18 +61,17 @@
 - [x] Edit name and phone
 - [x] Sign out via Clerk `signOut()`
 
-### Pricing Page (`/pricing`)
-- [x] Plans fetched dynamically from `/api/pricing-plans`
-- [x] Free (Basic) card always shown as hardcoded first tier
-- [x] Last active paid plan auto-highlighted as "Best Value"
-- [x] Subscribe modal → `POST /api/subscription/upgrade` (no Bearer token — cookie auth)
-- [x] Unauthenticated users redirected to `/sign-in`
+### Plans (see "Paid Plans" in architecture.md)
+- [x] Free: expenses only. Monthly ($2.99) and Yearly ($24.99) open income and family sharing
+- [x] `/pricing`: plans, manual bKash/Nagad payment with transaction ID, renewal, payment history
 
-### Admin Panel (`/admin`) — 4 Tabs
-- [x] **Users tab:** Stats cards (Total Users, Active Subscribers, Revenue ৳), full user table with suspend/unban + manual plan upgrade
-- [x] **Pricing Manager:** List all plans, create/edit (name, slug, price, duration, features), toggle active, delete
-- [x] **Category Manager:** List all categories, create/edit (name, emoji, sort order), toggle active, delete
-- [x] **Global Settings:** Announcement banner text + enable toggle, allow-registrations toggle
+### Admin Panel (`/admin`)
+- [x] **Overview:** revenue (from approved payments, by month), paying users, active users, and what is still missing before people can pay
+- [x] **Users:** search, suspend, last use, amount paid, change plan by hand
+- [x] **Payments:** search, approve, reject with a reason, take back
+- [x] **Pricing:** dollar and taka price, length, label, order, on/off. A plan with payments can't be deleted
+- [x] **Design:** app name, colors, home page and pricing page wording, with a live preview
+- [x] **Categories**, **Settings** (payment numbers, which features are paid, announcement), **Activity Logs**
 
 ### CMS / Dynamic Configuration
 - [x] `categories` table — admin-managed, drives expense form dropdown + monthly summary zero-fill

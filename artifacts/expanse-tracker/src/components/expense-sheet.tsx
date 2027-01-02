@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { AppSheet } from "@/components/app-sheet";
+import { SharedNote } from "@/components/book-switch";
 import { AmountField, DateField, FieldError, chip, chipOff, chipOn, taka } from "@/components/sheet-fields";
 import {
   NOTE_MAX,
@@ -39,6 +40,7 @@ export function ExpenseSheet(props: ExpenseSheetProps) {
         amountRef.current?.focus();
       }}
     >
+      {!isEditing && <SharedNote />}
       <ExpenseForm key={formKey} {...props} amountRef={amountRef} />
     </AppSheet>
   );

@@ -19,6 +19,8 @@ export const usersTable = pgTable("users", {
   role: userRoleEnum("role").notNull().default("user"),
   subscriptionPlan: text("subscription_plan").notNull().default("free"),
   subscriptionExpiry: timestamp("subscription_expiry", { withTimezone: true }),
+  /** Updated at most once an hour. */
+  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   status: userStatusEnum("status").notNull().default("active"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

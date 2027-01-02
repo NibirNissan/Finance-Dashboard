@@ -20,6 +20,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppShell } from "@/components/app-shell";
 import { InstallBanner } from "@/components/install-app";
+import { paidPage } from "@/components/upgrade-card";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Landing from "@/pages/landing";
@@ -27,6 +28,8 @@ import Expenses from "@/pages/expenses";
 import Income from "@/pages/income";
 import IncomeClients from "@/pages/income-clients";
 import IncomePayments from "@/pages/income-payments";
+import Family from "@/pages/family";
+import Join from "@/pages/join";
 import Insights from "@/pages/insights";
 import Recurring from "@/pages/recurring";
 import Profile from "@/pages/profile";
@@ -34,8 +37,11 @@ import Pricing from "@/pages/pricing";
 import Admin from "@/pages/admin";
 import Onboarding from "@/pages/onboarding";
 import { useLocalUser } from "@/hooks/use-local-user";
+import { useSite } from "@/hooks/use-site";
 import { ThemeProvider } from "@/hooks/use-theme";
+import { invitePath, keptInvite } from "@/lib/family-invite";
 import { MODE_HOME, rememberedMode } from "@/lib/ledger-mode";
+import { appCss } from "@/lib/site";
 
 // ── Clerk config (copy verbatim — resolved at runtime from hostname) ──────────
 const clerkPubKey = publishableKeyFromHost(
@@ -117,7 +123,7 @@ const queryClient = new QueryClient();
 // ── Sign-in / sign-up page wrappers ──────────────────────────────────────────
 function SignInPage() {
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[#F5F0E8] px-4">
+    <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--site-page,#F5F0E8)] px-4">
       <SignIn
         routing="path"
         path={`${basePath}/sign-in`}
@@ -129,7 +135,7 @@ function SignInPage() {
 
 function SignUpPage() {
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[#F5F0E8] px-4">
+    <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--site-page,#F5F0E8)] px-4">
       <SignUp
         routing="path"
         path={`${basePath}/sign-up`}
@@ -137,6 +143,16 @@ function SignUpPage() {
       />
     </div>
   );
+}
+
+/** Applies the name and colors chosen in the admin panel. */
+function SiteLook() {
+  const site = useSite();
+  useEffect(() => {
+    document.title = site.brandName;
+  }, [site.brandName]);
+  const css = appCss(site);
+  return css ? <style>{css}</style> : null;
 }
 
 // ── Cache invalidation on user change ────────────────────────────────────────
@@ -168,7 +184,9 @@ function HomeRedirect() {
   const [, navigate] = useLocation();
 
   useEffect(() => {
-    if (isLoaded && isSignedIn) navigate(MODE_HOME[rememberedMode()]);
+    if (!isLoaded || !isSignedIn) return;
+    const invite = keptInvite();
+    navigate(invite ? invitePath(invite) : MODE_HOME[rememberedMode()]);
   }, [isSignedIn, isLoaded, navigate]);
 
   if (!isLoaded) return null;
@@ -207,6 +225,9 @@ function OnboardingRoute() {
   useEffect(() => {
     if (!isLoaded) return;
     if (!isSignedIn) { navigate("/sign-in"); return; }
+    // Came from a family's invite, and joining answers this page's question
+    const invite = keptInvite();
+    if (invite) { navigate(invitePath(invite)); return; }
     // Already onboarded — send to dashboard
     if (!userLoading && user && user.accountType !== null) {
       navigate("/dashboard");
@@ -240,9 +261,10 @@ const SHELL_PAGES: Record<string, ComponentType> = {
   "/expenses": Expenses,
   "/insights": Insights,
   "/recurring": Recurring,
-  "/income": Income,
-  "/income/payments": IncomePayments,
-  "/income/clients": IncomeClients,
+  "/income": paidPage("income", Income),
+  "/income/payments": paidPage("income", IncomePayments),
+  "/income/clients": paidPage("income", IncomeClients),
+  "/family": Family,
   "/profile": Profile,
   "/pricing": () => <Pricing inShell />,
 };
@@ -289,6 +311,9 @@ function Router() {
       {/* REQUIRED: /*? optional wildcard handles Clerk's OAuth sub-paths */}
       <Route path="/sign-in/*?" component={SignInPage} />
       <Route path="/sign-up/*?" component={SignUpPage} />
+      <Route path="/join/:code">
+        {({ code }) => <ThemeProvider><Join code={code} /></ThemeProvider>}
+      </Route>
       <Route path="/onboarding" component={OnboardingRoute} />
       <Route path="/admin">
         {() => <AdminRoute component={Admin} />}
@@ -315,6 +340,7 @@ function ClerkProviderWithRoutes() {
       <QueryClientProvider client={queryClient}>
         <ClerkQueryClientCacheInvalidator />
         <TooltipProvider>
+          <SiteLook />
           <InstallBanner />
           <Router />
           <Toaster />
