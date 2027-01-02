@@ -20,7 +20,7 @@ import {
   UpdateExpenseResponse,
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/auth";
-import { changeableBy, openBook } from "../lib/books";
+import { changeableBy, familyIsOpen, openBook } from "../lib/books";
 import { createCaptionPass } from "../lib/liveCaptions";
 import { extractSpokenExpenses, isSpeechAiConfigured } from "../lib/spokenExpenses";
 
@@ -86,6 +86,10 @@ router.post("/expenses", requireAuth, async (req, res): Promise<void> => {
   const book = await openBook(req.localUser!.id, query.data.book);
   if (!book) {
     res.status(404).json(NO_FAMILY);
+    return;
+  }
+  if (book.familyId !== null && !(await familyIsOpen(book.familyId))) {
+    res.status(402).json({ error: "The family's plan has ended", code: "upgrade_required", feature: "family" });
     return;
   }
 

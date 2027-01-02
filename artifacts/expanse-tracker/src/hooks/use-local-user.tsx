@@ -4,6 +4,8 @@ import type { IncomeKind } from "@workspace/api-client-react";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
+export type PaidFeature = "income" | "family";
+
 export interface LocalUser {
   id: number;
   name: string;
@@ -15,6 +17,10 @@ export interface LocalUser {
   role: "user" | "admin";
   subscriptionPlan: string;
   subscriptionExpiry: string | null;
+  /** False once a paid plan has run out. */
+  planActive: boolean;
+  /** Which paid features are open to this person. */
+  features: Record<PaidFeature, boolean>;
   status: "active" | "suspended";
 }
 

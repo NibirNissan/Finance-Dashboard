@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ChevronRight, LogOut, Save, User, UsersRound } from "lucide-react";
+import { ChevronRight, LogOut, Save, Shield, User, UsersRound } from "lucide-react";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -75,13 +75,13 @@ export default function Profile() {
             <p className="text-sm text-muted-foreground">{user.email}</p>
             <div className="flex items-center gap-2 mt-1">
               <span
-                className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                  user.subscriptionPlan === "free"
+                className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize ${
+                  !user.planActive
                     ? "bg-muted text-muted-foreground"
                     : "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400"
                 }`}
               >
-                {user.subscriptionPlan === "free" ? "Free" : user.subscriptionPlan}
+                {user.subscriptionPlan === "free" ? "Free" : user.planActive ? user.subscriptionPlan : `${user.subscriptionPlan}, ended`}
               </span>
               <Link href="/pricing" className="text-xs font-semibold text-muted-foreground underline underline-offset-2 transition hover:text-foreground">
                 See plans
@@ -94,6 +94,13 @@ export default function Profile() {
             </div>
           </div>
         </div>
+
+        {/* The phone tab bar has no room for the admin panel */}
+        {user.role === "admin" && (
+          <Link href="/admin" data-testid="link-admin" className="flex h-12 items-center justify-center gap-2 rounded-xl border bg-card text-sm font-semibold shadow-sm transition hover:bg-muted">
+            <Shield className="w-4 h-4" /> Open admin panel
+          </Link>
+        )}
 
         {/* Edit form */}
         <form onSubmit={handleSave} className="bg-card rounded-2xl border border-border shadow-sm p-6 space-y-5">

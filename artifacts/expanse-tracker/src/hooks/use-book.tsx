@@ -37,6 +37,8 @@ function useBookState() {
 
   return {
     book,
+    /** The family book without a paid plan: everyone can look, nobody can change it. */
+    readOnly: book === "family" && family?.open === false,
     family,
     setBook: (next: Book) => {
       rememberBook(next);
@@ -44,7 +46,7 @@ function useBookState() {
     },
     /** Same rule as the server: your own entries, or all of them for the family's owner. */
     canChange: (expense: Expense) =>
-      !expense.addedBy || expense.addedBy.id === user?.id || family?.role === "owner",
+      !expense.addedBy || (family?.open !== false && (expense.addedBy.id === user?.id || family?.role === "owner")),
   };
 }
 

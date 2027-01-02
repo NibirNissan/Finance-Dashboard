@@ -6,11 +6,11 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Activity,
   ArrowLeft,
-  CheckCircle2,
   Clock,
   Crown,
   Download,
   MoreHorizontal,
+  Palette,
   Pencil,
   Plus,
   Search,
@@ -20,8 +20,15 @@ import {
   TrendingUp,
   Trash2,
   Users,
-  XCircle,
 } from "lucide-react";
+import { DesignTab } from "@/components/admin/design-tab";
+import { OverviewTab } from "@/components/admin/overview-tab";
+import type { AdminTab } from "@/components/admin/overview-tab";
+import { PaymentsTab } from "@/components/admin/payments-tab";
+import { PlanDialog } from "@/components/admin/plan-dialog";
+import { AdminSwitch } from "@/components/admin/switch";
+import { takaPrice } from "@/hooks/use-plans";
+import type { Plan } from "@/hooks/use-plans";
 import { cn } from "@/lib/utils";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -42,30 +49,17 @@ interface AdminUser {
   id: number; name: string; email: string; accountType: string;
   role: string; subscriptionPlan: string; subscriptionExpiry: string | null;
   status: string; createdAt: string;
-}
-interface Stats { totalUsers: number; activeSubscribers: number; totalRevenue: number; }
-interface Plan {
-  id: number; planName: string; slug: string; price: number;
-  durationInMonths: number; features: string[]; isActive: boolean; sortOrder: number;
+  planActive: boolean; lastSeenAt: string | null; expenseCount: number; totalPaid: number;
 }
 interface Cat { id: number; name: string; icon: string | null; isActive: boolean; sortOrder: number; }
 interface Settings {
   id: number; announcementText: string;
   isAnnouncementActive: boolean; allowRegistrations: boolean;
-  bkashNumber: string; nagadNumber: string;
+  bkashNumber: string; nagadNumber: string; lockedFeatures: string[];
 }
 interface AdminLog {
   id: number; adminId: number; actionType: string; description: string; createdAt: string;
 }
-interface PaymentRequest {
-  id: number; userId: number; planId: number;
-  paymentMethod: string; senderNumber: string; trxId: string;
-  status: "pending" | "approved" | "rejected";
-  createdAt: string;
-  userName: string | null; userEmail: string | null;
-  planName: string | null; planSlug: string | null; durationInMonths: number | null;
-}
-
 // ── Badge helpers ─────────────────────────────────────────────────────────────
 
 const planBadge: Record<string, string> = {
@@ -78,17 +72,19 @@ const logBadge: Record<string, string> = {
   suspend_user: "bg-red-100 text-red-600",
   unban_user: "bg-emerald-100 text-emerald-700",
   upgrade_user: "bg-amber-100 text-amber-700",
+  change_plan: "bg-amber-100 text-amber-700",
   approve_payment: "bg-emerald-100 text-emerald-700",
   reject_payment: "bg-red-100 text-red-600",
 };
 
-type AdminTab = "users" | "payments" | "pricing" | "categories" | "settings" | "logs";
 const TABS: { key: AdminTab; label: string; icon: typeof Users }[] = [
+  { key: "overview",   label: "Overview",            icon: TrendingUp },
   { key: "users",      label: "Users",              icon: Users },
-  { key: "payments",   label: "Verification Queue",  icon: Clock },
-  { key: "pricing",    label: "Pricing Manager",     icon: Crown },
-  { key: "categories", label: "Category Manager",    icon: Pencil },
-  { key: "settings",   label: "Global Settings",     icon: Shield },
+  { key: "payments",   label: "Payments",            icon: Clock },
+  { key: "pricing",    label: "Pricing",             icon: Crown },
+  { key: "design",     label: "Design",              icon: Palette },
+  { key: "categories", label: "Categories",          icon: Pencil },
+  { key: "settings",   label: "Settings",            icon: Shield },
   { key: "logs",       label: "Activity Logs",       icon: Activity },
 ];
 
@@ -99,7 +95,7 @@ export default function Admin() {
   const [, navigate] = useLocation();
   const { toast } = useToast();
   const qc = useQueryClient();
-  const [tab, setTab] = useState<AdminTab>("users");
+  const [tab, setTab] = useState<AdminTab>("overview");
 
   return (
     <div className="min-h-screen bg-[#F5F0E8]">
@@ -113,7 +109,7 @@ export default function Admin() {
           <Shield className="w-4 h-4 text-amber-400" />
           <span className="text-sm font-medium">Admin Panel</span>
         </div>
-        <div className="ml-auto text-xs text-white/40">Signed in as {user?.name}</div>
+        <div className="ml-auto hidden text-xs text-white/40 sm:block">Signed in as {user?.name}</div>
       </div>
 
       {/* Tabs */}
@@ -137,9 +133,11 @@ export default function Admin() {
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-6 py-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        {tab === "overview"   && <OverviewTab onOpen={setTab} />}
+        {tab === "design"     && <DesignTab />}
         {tab === "users"      && <UsersTab toast={toast} qc={qc} />}
-        {tab === "payments"   && <PaymentsTab toast={toast} qc={qc} />}
+        {tab === "payments"   && <PaymentsTab />}
         {tab === "pricing"    && <PricingTab toast={toast} qc={qc} />}
         {tab === "categories" && <CategoriesTab toast={toast} qc={qc} />}
         {tab === "settings"   && <SettingsTab toast={toast} qc={qc} />}
@@ -173,16 +171,11 @@ function downloadCSV(users: AdminUser[]) {
 
 function UsersTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]; qc: ReturnType<typeof useQueryClient> }) {
   const [openMenu, setOpenMenu] = useState<number | null>(null);
-  const [upgradeModal, setUpgradeModal] = useState<AdminUser | null>(null);
-  const [upgradePlan, setUpgradePlan] = useState<"monthly" | "yearly">("monthly");
+  const [changingPlan, setChangingPlan] = useState<AdminUser | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "suspended">("all");
   const [planFilter, setPlanFilter] = useState<string>("all");
 
-  const { data: stats, isLoading: statsLoading } = useQuery<Stats>({
-    queryKey: ["admin-stats"],
-    queryFn: async () => { const r = await authFetch("/api/admin/stats"); return r.json(); },
-  });
   const { data: users = [], isLoading: usersLoading } = useQuery<AdminUser[]>({
     queryKey: ["admin-users"],
     queryFn: async () => { const r = await authFetch("/api/admin/users"); return r.json(); },
@@ -202,20 +195,6 @@ function UsersTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]; 
     onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
-  const upgradeUser = useMutation({
-    mutationFn: async ({ id, plan }: { id: number; plan: string }) => {
-      const r = await authFetch(`/api/admin/user/${id}/upgrade`, { method: "POST", body: JSON.stringify({ plan }) });
-      if (!r.ok) throw new Error((await r.json()).error);
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["admin-users"] });
-      qc.invalidateQueries({ queryKey: ["admin-stats"] });
-      qc.invalidateQueries({ queryKey: ["admin-logs"] });
-      toast({ title: "Plan upgraded" }); setUpgradeModal(null); setOpenMenu(null);
-    },
-    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
-  });
-
   const availablePlans = useMemo(() => Array.from(new Set(users.map((u) => u.subscriptionPlan))).sort(), [users]);
 
   const filteredUsers = useMemo(() => {
@@ -228,28 +207,8 @@ function UsersTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]; 
     });
   }, [users, search, statusFilter, planFilter]);
 
-  const statCards = [
-    { label: "Total Users", value: statsLoading ? "—" : stats?.totalUsers ?? 0, icon: Users, color: "text-blue-500", bg: "bg-blue-50" },
-    { label: "Active Subscribers", value: statsLoading ? "—" : stats?.activeSubscribers ?? 0, icon: Crown, color: "text-amber-500", bg: "bg-amber-50" },
-    { label: "Total Revenue", value: statsLoading ? "—" : `৳${(stats?.totalRevenue ?? 0).toLocaleString()}`, icon: TrendingUp, color: "text-emerald-500", bg: "bg-emerald-50" },
-  ];
-
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-        {statCards.map(({ label, value, icon: Icon, color, bg }) => (
-          <div key={label} className="bg-white rounded-2xl border border-stone-100 shadow-sm p-6 flex items-center gap-4">
-            <div className={cn("w-12 h-12 rounded-xl flex items-center justify-center", bg)}>
-              <Icon className={cn("w-6 h-6", color)} />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-stone-400 uppercase tracking-wide">{label}</p>
-              <p className="text-2xl font-bold text-stone-900 mt-0.5">{String(value)}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
       <div className="bg-white rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-stone-100 space-y-3">
           <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -302,6 +261,9 @@ function UsersTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]; 
                   <th className="text-left px-4 py-3">Type</th>
                   <th className="text-left px-4 py-3">Plan</th>
                   <th className="text-left px-4 py-3">Status</th>
+                  <th className="text-left px-4 py-3">Last used</th>
+                  <th className="text-right px-4 py-3">Expenses</th>
+                  <th className="text-right px-4 py-3">Paid</th>
                   <th className="text-left px-4 py-3">Joined</th>
                   <th className="px-4 py-3" />
                 </tr>
@@ -327,7 +289,7 @@ function UsersTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]; 
                         {u.subscriptionPlan.charAt(0).toUpperCase() + u.subscriptionPlan.slice(1)}
                       </span>
                       {u.subscriptionExpiry && (
-                        <p className="text-xs text-stone-400 mt-0.5">until {new Date(u.subscriptionExpiry).toLocaleDateString()}</p>
+                        <p className={cn("text-xs mt-0.5 whitespace-nowrap", u.planActive ? "text-stone-400" : "text-red-600")}>{u.planActive ? "until" : "ended"} {new Date(u.subscriptionExpiry).toLocaleDateString()}</p>
                       )}
                     </td>
                     <td className="px-4 py-4">
@@ -335,6 +297,9 @@ function UsersTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]; 
                         {u.status.charAt(0).toUpperCase() + u.status.slice(1)}
                       </span>
                     </td>
+                    <td className="px-4 py-4 text-stone-500 text-xs whitespace-nowrap">{u.lastSeenAt ? new Date(u.lastSeenAt).toLocaleDateString() : "Never"}</td>
+                    <td className="px-4 py-4 text-right text-stone-600 tabular-nums">{u.expenseCount}</td>
+                    <td className="px-4 py-4 text-right text-stone-600 tabular-nums">{u.totalPaid ? takaPrice(u.totalPaid) : "–"}</td>
                     <td className="px-4 py-4 text-stone-400 text-xs">{new Date(u.createdAt).toLocaleDateString()}</td>
                     <td className="px-4 py-4 relative">
                       {u.role !== "admin" && (
@@ -348,8 +313,8 @@ function UsersTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]; 
                               <button onClick={() => toggleStatus.mutate(u.id)} className="w-full text-left px-4 py-2.5 text-sm hover:bg-stone-50 transition-colors">
                                 {u.status === "active" ? <span className="text-red-600">Suspend user</span> : <span className="text-emerald-600">Unban user</span>}
                               </button>
-                              <button onClick={() => { setUpgradeModal(u); setOpenMenu(null); }} className="w-full text-left px-4 py-2.5 text-sm hover:bg-stone-50 text-stone-700 transition-colors">
-                                Manually upgrade
+                              <button onClick={() => { setChangingPlan(u); setOpenMenu(null); }} className="w-full text-left px-4 py-2.5 text-sm hover:bg-stone-50 text-stone-700 transition-colors">
+                                Change plan
                               </button>
                             </div>
                           )}
@@ -366,169 +331,7 @@ function UsersTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]; 
 
       {openMenu !== null && <div className="fixed inset-0 z-10" onClick={() => setOpenMenu(null)} />}
 
-      {upgradeModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm px-4">
-          <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-sm">
-            <h2 className="text-xl font-semibold text-stone-900 mb-1">Manually upgrade</h2>
-            <p className="text-stone-500 text-sm mb-6">Upgrading <strong>{upgradeModal.name}</strong>'s plan.</p>
-            <div className="flex rounded-lg border border-stone-200 overflow-hidden mb-6">
-              {(["monthly", "yearly"] as const).map((p) => (
-                <button key={p} onClick={() => setUpgradePlan(p)}
-                  className={cn("flex-1 py-2.5 text-sm font-medium transition-colors", upgradePlan === p ? "bg-stone-900 text-white" : "text-stone-500 hover:bg-stone-50")}>
-                  {p === "monthly" ? "Monthly · ৳100" : "Yearly · ৳500"}
-                </button>
-              ))}
-            </div>
-            <div className="flex gap-3">
-              <button onClick={() => setUpgradeModal(null)} className="flex-1 py-2.5 rounded-lg border border-stone-200 text-stone-700 hover:bg-stone-50 text-sm font-medium transition-colors">Cancel</button>
-              <button onClick={() => upgradeUser.mutate({ id: upgradeModal.id, plan: upgradePlan })} disabled={upgradeUser.isPending}
-                className="flex-1 py-2.5 rounded-lg bg-stone-900 text-white hover:bg-stone-800 text-sm font-medium transition-colors disabled:opacity-60">
-                {upgradeUser.isPending ? "Upgrading…" : "Confirm"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ══════════════════════════════════════════════════════════════════════════════
-// TAB: Payment Verification Queue
-// ══════════════════════════════════════════════════════════════════════════════
-
-const payStatusBadge: Record<string, string> = {
-  pending: "bg-amber-100 text-amber-700",
-  approved: "bg-emerald-100 text-emerald-700",
-  rejected: "bg-red-100 text-red-600",
-};
-
-function PaymentsTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]; qc: ReturnType<typeof useQueryClient> }) {
-  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "approved" | "rejected">("pending");
-
-  const { data: requests = [], isLoading } = useQuery<PaymentRequest[]>({
-    queryKey: ["admin-payments"],
-    queryFn: async () => { const r = await authFetch("/api/admin/payments"); return r.json(); },
-    refetchInterval: 15_000,
-  });
-
-  const approve = useMutation({
-    mutationFn: async (id: number) => {
-      const r = await authFetch(`/api/admin/payments/${id}/approve`, { method: "POST" });
-      if (!r.ok) throw new Error((await r.json()).error ?? "Failed");
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["admin-payments"] });
-      qc.invalidateQueries({ queryKey: ["admin-users"] });
-      qc.invalidateQueries({ queryKey: ["admin-logs"] });
-      toast({ title: "Payment approved", description: "User subscription has been activated." });
-    },
-    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
-  });
-
-  const reject = useMutation({
-    mutationFn: async (id: number) => {
-      const r = await authFetch(`/api/admin/payments/${id}/reject`, { method: "POST" });
-      if (!r.ok) throw new Error((await r.json()).error ?? "Failed");
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["admin-payments"] });
-      qc.invalidateQueries({ queryKey: ["admin-logs"] });
-      toast({ title: "Payment rejected" });
-    },
-    onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
-  });
-
-  const filtered = statusFilter === "all" ? requests : requests.filter((r) => r.status === statusFilter);
-  const pendingCount = requests.filter((r) => r.status === "pending").length;
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between flex-wrap gap-3">
-        <div>
-          <h2 className="font-semibold text-stone-900">Verification Queue</h2>
-          <p className="text-xs text-stone-400 mt-0.5">{pendingCount} pending · auto-refreshes every 15s</p>
-        </div>
-        <div className="flex rounded-lg border border-stone-200 overflow-hidden text-sm">
-          {(["pending", "approved", "rejected", "all"] as const).map((s) => (
-            <button key={s} onClick={() => setStatusFilter(s)}
-              className={cn("px-4 py-2 font-medium transition-colors capitalize", statusFilter === s ? "bg-stone-900 text-white" : "text-stone-500 hover:bg-stone-50")}>
-              {s}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="bg-white rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
-        {isLoading ? (
-          <div className="py-16 text-center text-stone-400 text-sm">Loading…</div>
-        ) : filtered.length === 0 ? (
-          <div className="py-20 text-center space-y-2">
-            <Clock className="w-8 h-8 text-stone-200 mx-auto" />
-            <p className="text-stone-400 text-sm">{statusFilter === "pending" ? "No pending requests — all clear!" : "No requests in this category."}</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-xs font-semibold text-stone-400 uppercase tracking-wide border-b border-stone-100 bg-stone-50/60">
-                  <th className="text-left px-6 py-3">User</th>
-                  <th className="text-left px-4 py-3">Plan</th>
-                  <th className="text-left px-4 py-3">Method</th>
-                  <th className="text-left px-4 py-3">Sender #</th>
-                  <th className="text-left px-4 py-3">Trx ID</th>
-                  <th className="text-left px-4 py-3">Status</th>
-                  <th className="text-left px-4 py-3">Submitted</th>
-                  <th className="px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((pr) => (
-                  <tr key={pr.id} className="border-b border-stone-50 hover:bg-stone-50/50 transition-colors">
-                    <td className="px-6 py-4">
-                      <p className="font-medium text-stone-900">{pr.userName ?? `User #${pr.userId}`}</p>
-                      <p className="text-xs text-stone-400">{pr.userEmail ?? ""}</p>
-                    </td>
-                    <td className="px-4 py-4">
-                      <span className={cn("text-xs font-medium px-2.5 py-1 rounded-full", planBadge[pr.planSlug ?? ""] ?? "bg-stone-100 text-stone-500")}>
-                        {pr.planName ?? `Plan #${pr.planId}`}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4">
-                      <span className={cn("text-xs font-semibold px-2.5 py-1 rounded-full",
-                        pr.paymentMethod === "bKash" ? "bg-pink-100 text-pink-700" : "bg-orange-100 text-orange-700")}>
-                        {pr.paymentMethod}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4 text-stone-600 font-mono text-xs">{pr.senderNumber}</td>
-                    <td className="px-4 py-4 font-mono text-xs text-stone-800 select-all">{pr.trxId}</td>
-                    <td className="px-4 py-4">
-                      <span className={cn("text-xs font-medium px-2.5 py-1 rounded-full capitalize", payStatusBadge[pr.status] ?? "bg-stone-100 text-stone-500")}>
-                        {pr.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-4 text-xs text-stone-400 whitespace-nowrap">{new Date(pr.createdAt).toLocaleString()}</td>
-                    <td className="px-4 py-4">
-                      {pr.status === "pending" && (
-                        <div className="flex items-center gap-2">
-                          <button onClick={() => approve.mutate(pr.id)} disabled={approve.isPending || reject.isPending}
-                            className="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50">
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Approve
-                          </button>
-                          <button onClick={() => reject.mutate(pr.id)} disabled={approve.isPending || reject.isPending}
-                            className="flex items-center gap-1 bg-red-500 hover:bg-red-600 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-colors disabled:opacity-50">
-                            <XCircle className="w-3.5 h-3.5" /> Reject
-                          </button>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+      {changingPlan && <PlanDialog user={changingPlan} onClose={() => setChangingPlan(null)} />}
     </div>
   );
 }
@@ -537,7 +340,20 @@ function PaymentsTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"
 // TAB: Pricing Manager
 // ══════════════════════════════════════════════════════════════════════════════
 
-const emptyPlan = { planName: "", slug: "", price: 0, durationInMonths: 1, features: [""], isActive: true, sortOrder: 0 };
+/** Kept in the database and never shown, so it is made from the name and stays when the name changes. */
+const slugFrom = (name: string) =>
+  name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || `plan-${Date.now()}`;
+
+const emptyPlan = { planName: "", slug: "", price: 0, priceUsd: null, badge: "", durationInMonths: 1, features: [""], isActive: true, sortOrder: 0 };
+
+function PlanField({ label, value, onChange, ...rest }: { label: string; value: string | number; onChange: (typed: string) => void; type?: string; step?: string }) {
+  return (
+    <label className="text-xs font-medium text-stone-500 block">
+      {label}
+      <input {...rest} min={rest.type === "number" ? 0 : undefined} value={value} onChange={(e) => onChange(e.target.value)} className="mt-1 h-11 w-full border border-stone-200 rounded-lg px-3 text-sm text-stone-900" />
+    </label>
+  );
+}
 
 function PricingTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]; qc: ReturnType<typeof useQueryClient> }) {
   const [modal, setModal] = useState<Partial<Plan> & { _edit?: boolean } | null>(null);
@@ -552,11 +368,11 @@ function PricingTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]
       const isEdit = !!p.id;
       const r = await authFetch(isEdit ? `/api/admin/pricing-plans/${p.id}` : "/api/admin/pricing-plans", {
         method: isEdit ? "PATCH" : "POST",
-        body: JSON.stringify({ planName: p.planName, slug: p.slug, price: Number(p.price), durationInMonths: Number(p.durationInMonths), features: p.features?.filter(Boolean), isActive: p.isActive, sortOrder: p.sortOrder }),
+        body: JSON.stringify({ planName: p.planName, slug: isEdit ? undefined : slugFrom(p.planName ?? ""), price: Number(p.price), priceUsd: p.priceUsd, badge: p.badge, durationInMonths: Number(p.durationInMonths), features: p.features?.filter(Boolean), isActive: p.isActive, sortOrder: p.sortOrder }),
       });
       if (!r.ok) throw new Error((await r.json()).error ?? "Failed");
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-pricing-plans"] }); toast({ title: "Plan saved" }); setModal(null); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-pricing-plans"] }); qc.invalidateQueries({ queryKey: ["public-pricing-plans"] }); toast({ title: "Plan saved" }); setModal(null); },
     onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
@@ -565,7 +381,7 @@ function PricingTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]
       const r = await authFetch(`/api/admin/pricing-plans/${id}`, { method: "PATCH", body: JSON.stringify({ isActive: !isActive }) });
       if (!r.ok) throw new Error((await r.json()).error);
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-pricing-plans"] }); toast({ title: "Plan updated" }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-pricing-plans"] }); qc.invalidateQueries({ queryKey: ["public-pricing-plans"] }); toast({ title: "Plan updated" }); },
     onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
@@ -574,7 +390,7 @@ function PricingTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]
       const r = await authFetch(`/api/admin/pricing-plans/${id}`, { method: "DELETE" });
       if (!r.ok) throw new Error((await r.json()).error);
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-pricing-plans"] }); toast({ title: "Plan deleted" }); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-pricing-plans"] }); qc.invalidateQueries({ queryKey: ["public-pricing-plans"] }); toast({ title: "Plan deleted" }); },
     onError: (e: Error) => toast({ title: "Error", description: e.message, variant: "destructive" }),
   });
 
@@ -596,10 +412,10 @@ function PricingTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]
               <div className="flex-1">
                 <div className="flex items-center gap-3 mb-1">
                   <h3 className="font-semibold text-stone-900">{plan.planName}</h3>
-                  <span className="text-xs text-stone-400 font-mono bg-stone-100 px-2 py-0.5 rounded">{plan.slug}</span>
+                  {plan.badge && <span className="text-xs font-medium text-amber-800 bg-amber-100 px-2 py-0.5 rounded">{plan.badge}</span>}
                   {!plan.isActive && <span className="text-xs text-red-500 bg-red-50 px-2 py-0.5 rounded">Inactive</span>}
                 </div>
-                <p className="text-2xl font-bold text-stone-900">৳{plan.price} <span className="text-sm font-normal text-stone-400">/ {plan.durationInMonths} month{plan.durationInMonths > 1 ? "s" : ""}</span></p>
+                <p className="text-2xl font-bold text-stone-900">{plan.priceUsd !== null && `$${plan.priceUsd.toFixed(2)} · `}{plan.price > 0 ? takaPrice(plan.price) : <span className="text-base text-red-600">taka price not set</span>} <span className="text-sm font-normal text-stone-400">/ {plan.durationInMonths} month{plan.durationInMonths > 1 ? "s" : ""}</span></p>
                 <ul className="mt-2 space-y-0.5">{plan.features.map((f, i) => <li key={i} className="text-xs text-stone-500">• {f}</li>)}</ul>
               </div>
               <div className="flex items-center gap-2 flex-shrink-0">
@@ -619,18 +435,14 @@ function PricingTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]
           <div className="bg-white rounded-2xl shadow-2xl p-7 w-full max-w-md max-h-[90vh] overflow-y-auto">
             <h2 className="text-lg font-semibold text-stone-900 mb-5">{editing.id ? "Edit Plan" : "New Plan"}</h2>
             <div className="space-y-4">
+              <PlanField label="Name" value={editing.planName ?? ""} onChange={(planName) => setModal({ ...editing, planName })} />
               <div className="grid grid-cols-2 gap-3">
-                <div><label className="text-xs font-medium text-stone-500 block mb-1">Plan Name</label>
-                  <input className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm" value={editing.planName ?? ""} onChange={(e) => setModal({ ...editing, planName: e.target.value })} /></div>
-                <div><label className="text-xs font-medium text-stone-500 block mb-1">Slug</label>
-                  <input className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm font-mono" value={editing.slug ?? ""} onChange={(e) => setModal({ ...editing, slug: e.target.value.toLowerCase().replace(/\s+/g, "-") })} /></div>
+                <PlanField label="Price shown ($)" type="number" step="0.01" value={editing.priceUsd ?? ""} onChange={(typed) => setModal({ ...editing, priceUsd: typed === "" ? null : Number(typed) })} />
+                <PlanField label="They pay (৳)" type="number" step="1" value={editing.price || ""} onChange={(typed) => setModal({ ...editing, price: Number(typed) })} />
+                <PlanField label="Lasts (months)" type="number" step="1" value={editing.durationInMonths || ""} onChange={(typed) => setModal({ ...editing, durationInMonths: Number(typed) })} />
+                <PlanField label="Place in the row" type="number" step="1" value={editing.sortOrder ?? 0} onChange={(typed) => setModal({ ...editing, sortOrder: Number(typed) })} />
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div><label className="text-xs font-medium text-stone-500 block mb-1">Price (৳)</label>
-                  <input type="number" className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm" value={editing.price ?? 0} onChange={(e) => setModal({ ...editing, price: parseFloat(e.target.value) })} /></div>
-                <div><label className="text-xs font-medium text-stone-500 block mb-1">Duration (months)</label>
-                  <input type="number" className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm" value={editing.durationInMonths ?? 1} onChange={(e) => setModal({ ...editing, durationInMonths: parseInt(e.target.value) })} /></div>
-              </div>
+              <PlanField label="Label, such as “Save 30%” (highlights the plan)" value={editing.badge ?? ""} onChange={(badge) => setModal({ ...editing, badge })} />
               <div><label className="text-xs font-medium text-stone-500 block mb-1">Features (one per line)</label>
                 <textarea className="w-full border border-stone-200 rounded-lg px-3 py-2 text-sm h-28 resize-none" value={(editing.features ?? []).join("\n")} onChange={(e) => setModal({ ...editing, features: e.target.value.split("\n") })} /></div>
               <label className="flex items-center gap-2 text-sm text-stone-700 cursor-pointer">
@@ -640,7 +452,7 @@ function PricingTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"]
             </div>
             <div className="flex gap-3 mt-6">
               <button onClick={() => setModal(null)} className="flex-1 py-2.5 rounded-lg border border-stone-200 text-stone-700 text-sm font-medium">Cancel</button>
-              <button onClick={() => savePlan.mutate(editing as Plan)} disabled={savePlan.isPending} className="flex-1 py-2.5 rounded-lg bg-stone-900 text-white text-sm font-medium disabled:opacity-60">
+              <button onClick={() => savePlan.mutate(editing as Plan)} disabled={savePlan.isPending || !editing.planName?.trim() || !editing.durationInMonths} data-testid="save-plan" className="flex-1 py-2.5 rounded-lg bg-stone-900 text-white text-sm font-medium disabled:opacity-60">
                 {savePlan.isPending ? "Saving…" : "Save Plan"}
               </button>
             </div>
@@ -785,12 +597,16 @@ function SettingsTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"
 
   const { data: settings, isLoading } = useQuery<Settings>({
     queryKey: ["admin-settings"],
-    queryFn: async () => { const r = await authFetch("/api/admin/settings"); const d = await r.json(); setForm(d); return d; },
+    queryFn: async () => { const r = await authFetch("/api/admin/settings"); return r.json(); },
   });
 
   const save = useMutation({
     mutationFn: async (s: Partial<Settings>) => {
-      const r = await authFetch("/api/admin/settings", { method: "PATCH", body: JSON.stringify(s) });
+      const r = await authFetch("/api/admin/settings", { method: "PATCH", body: JSON.stringify({
+        // The design has its own tab; sending an old copy from here would undo changes made there
+        announcementText: s.announcementText, isAnnouncementActive: s.isAnnouncementActive, allowRegistrations: s.allowRegistrations,
+        bkashNumber: s.bkashNumber, nagadNumber: s.nagadNumber, lockedFeatures: s.lockedFeatures,
+      }) });
       if (!r.ok) throw new Error((await r.json()).error ?? "Failed");
       return r.json();
     },
@@ -827,6 +643,18 @@ function SettingsTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"
         </div>
 
         <div className="border-t border-stone-100 pt-5">
+          <h3 className="text-sm font-semibold text-stone-900">Paid features</h3>
+          <p className="text-xs text-stone-400 mb-2">When a switch is on, people need a paid plan. Nothing they saved is deleted.</p>
+          {([["income", "Income"], ["family", "Family sharing"]] as const).map(([feature, label]) => {
+            const locked = current.lockedFeatures ?? [];
+            return (
+              <AdminSwitch key={feature} on={locked.includes(feature)} label={label} hint={locked.includes(feature) ? "Paid plan only" : "Free for everyone"}
+                onChange={(on) => setForm({ ...current, lockedFeatures: on ? [...locked, feature] : locked.filter((item) => item !== feature) })} />
+            );
+          })}
+        </div>
+
+        <div className="border-t border-stone-100 pt-5">
           <h3 className="text-sm font-semibold text-stone-900 mb-3">Registration</h3>
           <label className="flex items-center gap-3 cursor-pointer">
             <div onClick={() => setForm({ ...current, allowRegistrations: !current.allowRegistrations })}
@@ -839,7 +667,7 @@ function SettingsTab({ toast, qc }: { toast: ReturnType<typeof useToast>["toast"
 
         <div className="border-t border-stone-100 pt-5">
           <h3 className="text-sm font-semibold text-stone-900 mb-1">Payment Settings</h3>
-          <p className="text-xs text-stone-400 mb-4">These numbers are shown to users when they subscribe via bKash or Nagad.</p>
+          <p className="text-xs text-stone-400 mb-4">People see these numbers when they pay. Leave one empty to hide that way of paying.</p>
           <div className="space-y-3">
             <div>
               <label className="text-xs font-semibold text-stone-500 uppercase tracking-wide block mb-1.5">bKash Number</label>
@@ -873,6 +701,7 @@ const ACTION_LABELS: Record<string, string> = {
   suspend_user: "Suspend User",
   unban_user: "Unban User",
   upgrade_user: "Upgrade User",
+  change_plan: "Change Plan",
   approve_payment: "Approve Payment",
   reject_payment: "Reject Payment",
 };

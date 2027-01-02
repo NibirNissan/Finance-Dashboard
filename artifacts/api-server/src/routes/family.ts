@@ -10,7 +10,8 @@ import {
   JoinFamilyBody,
   RemoveFamilyMemberParams,
 } from "@workspace/api-zod";
-import { membershipOf } from "../lib/books";
+import { familyIsOpen, membershipOf } from "../lib/books";
+import { requireFeature } from "../lib/features";
 import { requireAuth } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -47,6 +48,7 @@ async function familyOf(userId: number) {
       name: family.name,
       role: membership.role,
       members,
+      open: await familyIsOpen(family.id),
       invite: live ? { code: family.inviteCode, expiresAt: family.inviteExpiresAt } : undefined,
     },
   });
@@ -72,7 +74,7 @@ router.get("/family", requireAuth, async (req, res): Promise<void> => {
   res.json(await familyOf(req.localUser!.id));
 });
 
-router.post("/family", requireAuth, async (req, res): Promise<void> => {
+router.post("/family", requireAuth, requireFeature("family"), async (req, res): Promise<void> => {
   const parsed = CreateFamilyBody.safeParse(req.body);
   const name = parsed.data?.name.trim();
   if (!name) {
@@ -104,6 +106,10 @@ router.post("/family/invite", requireAuth, async (req, res): Promise<void> => {
   const membership = await membershipOf(userId);
   if (membership?.role !== "owner") {
     res.status(403).json({ error: "Only the family's owner can invite people" });
+    return;
+  }
+  if (!(await familyIsOpen(membership.familyId))) {
+    res.status(402).json({ error: "Renew your plan to invite people", code: "upgrade_required", feature: "family" });
     return;
   }
 
@@ -150,6 +156,12 @@ router.post("/family/join", requireAuth, async (req, res): Promise<void> => {
   }
 
   const userId = req.localUser!.id;
+  const [invited] = await db.select({ id: familiesTable.id }).from(familiesTable).where(liveInvite(parsed.data.code));
+  if (invited && !(await familyIsOpen(invited.id))) {
+    // Not upgrade_required: it is the owner's plan, not this person's
+    res.status(409).json({ error: "This family's plan has ended. Its owner has to renew it first." });
+    return;
+  }
   const problem = await db.transaction(async (tx) => {
     // Locked, so joining, leaving and removing in one family take turns
     const [family] = await tx

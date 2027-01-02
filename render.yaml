@@ -22,6 +22,9 @@ services:
       # entry falls back to simple built-in rules.
       - key: GEMINI_API_KEY
         sync: false
+      # Optional: comma-separated emails that get the admin panel.
+      - key: ADMIN_EMAILS
+        sync: false
       # Read by Vite at build time; must be set before the build runs.
       - key: VITE_CLERK_PUBLISHABLE_KEY
         sync: false

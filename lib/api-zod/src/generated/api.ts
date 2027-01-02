@@ -383,7 +383,8 @@ export const GetFamilyResponse = zod.object({
   "invite": zod.object({
   "code": zod.string(),
   "expiresAt": zod.coerce.date()
-}).optional().describe('The invite that works now. Only the owner sees it.')
+}).optional().describe('The invite that works now. Only the owner sees it.'),
+  "open": zod.boolean().describe('False while the owner has no paid plan. The book can then only be read.')
 }),zod.null()])
 })
 
@@ -412,7 +413,8 @@ export const CreateFamilyResponse = zod.object({
   "invite": zod.object({
   "code": zod.string(),
   "expiresAt": zod.coerce.date()
-}).optional().describe('The invite that works now. Only the owner sees it.')
+}).optional().describe('The invite that works now. Only the owner sees it.'),
+  "open": zod.boolean().describe('False while the owner has no paid plan. The book can then only be read.')
 }),zod.null()])
 })
 
@@ -433,7 +435,8 @@ export const CreateFamilyInviteResponse = zod.object({
   "invite": zod.object({
   "code": zod.string(),
   "expiresAt": zod.coerce.date()
-}).optional().describe('The invite that works now. Only the owner sees it.')
+}).optional().describe('The invite that works now. Only the owner sees it.'),
+  "open": zod.boolean().describe('False while the owner has no paid plan. The book can then only be read.')
 }),zod.null()])
 })
 
@@ -476,7 +479,8 @@ export const JoinFamilyResponse = zod.object({
   "invite": zod.object({
   "code": zod.string(),
   "expiresAt": zod.coerce.date()
-}).optional().describe('The invite that works now. Only the owner sees it.')
+}).optional().describe('The invite that works now. Only the owner sees it.'),
+  "open": zod.boolean().describe('False while the owner has no paid plan. The book can then only be read.')
 }),zod.null()])
 })
 
@@ -511,7 +515,8 @@ export const RemoveFamilyMemberResponse = zod.object({
   "invite": zod.object({
   "code": zod.string(),
   "expiresAt": zod.coerce.date()
-}).optional().describe('The invite that works now. Only the owner sees it.')
+}).optional().describe('The invite that works now. Only the owner sees it.'),
+  "open": zod.boolean().describe('False while the owner has no paid plan. The book can then only be read.')
 }),zod.null()])
 })
 

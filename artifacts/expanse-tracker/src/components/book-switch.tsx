@@ -1,4 +1,5 @@
-import { User, UsersRound } from "lucide-react";
+import { Link } from "wouter";
+import { Lock, User, UsersRound } from "lucide-react";
 import { useBook } from "@/hooks/use-book";
 
 /** Picks whose expenses are open. Only for people in a family; others have one book. */
@@ -31,6 +32,24 @@ export function BookSwitch({ dark = false }: { dark?: boolean }) {
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** Why nothing can be added, and who can change that. */
+export function ReadOnlyNote() {
+  const { family } = useBook();
+  if (!family || family.open) return null;
+  const owner = family.members.find((member) => member.role === "owner");
+  return (
+    <div data-testid="family-read-only" className="flex flex-wrap items-center gap-x-3 rounded-2xl border bg-card px-4 py-2 text-sm shadow-sm">
+      <Lock size={16} className="shrink-0 text-muted-foreground" />
+      <p className="min-w-0 flex-1 py-2">
+        {family.role === "owner"
+          ? "The family book needs your paid plan. Until then everyone can read it, but nobody can add to it."
+          : `You can read the family book, but not add to it, until ${owner?.name ?? "its owner"} renews the plan.`}
+      </p>
+      {family.role === "owner" && <Link href="/pricing" className="flex h-11 items-center font-semibold underline underline-offset-4">See plans</Link>}
     </div>
   );
 }

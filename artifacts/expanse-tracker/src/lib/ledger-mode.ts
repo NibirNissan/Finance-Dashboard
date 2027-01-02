@@ -18,19 +18,21 @@ export function rememberedMode(): LedgerMode {
   }
 }
 
+export function rememberMode(mode: LedgerMode) {
+  try {
+    localStorage.setItem(STORAGE_KEY, mode);
+  } catch {
+    /* Private browsing: the app just opens on expenses next time. */
+  }
+}
+
 export function useLedgerMode(): LedgerMode {
   const [location] = useLocation();
   const path = location.toLowerCase();
   const shared = SHARED_PAGES.some((page) => path.startsWith(page));
   const mode = shared ? rememberedMode() : /^\/income(\/|$)/.test(path) ? "income" : "expense";
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, mode);
-    } catch {
-      /* Private browsing: the app just opens on expenses next time. */
-    }
-  }, [mode]);
+  useEffect(() => rememberMode(mode), [mode]);
 
   return mode;
 }

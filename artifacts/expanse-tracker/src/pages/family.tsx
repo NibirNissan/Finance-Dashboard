@@ -20,10 +20,14 @@ import {
   AlertDialogDescription,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { ReadOnlyNote } from "@/components/book-switch";
 import { useExpenseEditor } from "@/components/expense-editor";
 import { PageHeader } from "@/components/page-header";
+import { UpgradeCard } from "@/components/upgrade-card";
 import { bookParams, useBook } from "@/hooks/use-book";
+import { useFeature } from "@/hooks/use-feature";
 import { useLocalUser } from "@/hooks/use-local-user";
+import { useSite } from "@/hooks/use-site";
 import { toast } from "@/hooks/use-toast";
 import { dateOnly, money, monthLabel, thisMonth } from "@/lib/expense-format";
 import { invitePath, serverReason } from "@/lib/family-invite";
@@ -46,6 +50,8 @@ function useShowFamily() {
 
 export default function Family() {
   const { family } = useBook();
+  // Only for starting one: people who were invited need no plan of their own
+  const canStart = useFeature("family");
   return (
     <>
       <PageHeader eyebrow="Shared expenses" title={<span className="break-words">{family?.name ?? "Family"}</span>} showAdd={false} />
@@ -54,12 +60,18 @@ export default function Family() {
           <div aria-label="Loading" className="h-48 animate-pulse rounded-2xl bg-muted" />
         ) : family ? (
           <>
+            <ReadOnlyNote />
             <Spending family={family} />
-            {family.role === "owner" && <Invite family={family} />}
+            {family.role === "owner" && family.open && <Invite family={family} />}
             <Leave family={family} />
           </>
-        ) : (
+        ) : canStart ? (
           <Start />
+        ) : (
+          <>
+            <UpgradeCard feature="family" />
+            <p className="text-center text-sm text-muted-foreground">Invited by someone at home? Open their link. You don’t need a plan to join.</p>
+          </>
         )}
       </div>
     </>
@@ -184,6 +196,7 @@ function Spending({ family }: { family: FamilyInfo }) {
 }
 
 function Invite({ family }: { family: FamilyInfo }) {
+  const { brandName } = useSite();
   const showFamily = useShowFamily();
   const create = useCreateFamilyInvite({
     mutation: { onSuccess: showFamily, onError: sayFailed("Couldn’t make a link") },
@@ -202,14 +215,14 @@ function Invite({ family }: { family: FamilyInfo }) {
   };
   const share = () => {
     // Rejects when the person closes the share menu, which needs no message
-    navigator.share({ title: family.name, text: `Join ${family.name} on Expense Tracker`, url: link }).catch(() => {});
+    navigator.share({ title: family.name, text: `Join ${family.name} on ${brandName}`, url: link }).catch(() => {});
   };
 
   return (
     <section className={card}>
       <h2 className="font-serif text-2xl">Invite someone</h2>
       <p className="mt-2 text-sm leading-6 text-muted-foreground">
-        Send them a link. They sign up or sign in, then join. Anyone with the link can join, so only send it to your family.
+        Send them a link. They sign up or sign in, then join for free: your plan covers everyone. Anyone with the link can join, so only send it to your family.
       </p>
       {invite && link ? (
         <>
@@ -267,7 +280,7 @@ function Leave({ family }: { family: FamilyInfo }) {
         text={
           isLast
             ? "You are the only one left. Every expense goes back to the private list of whoever added it."
-            : `You can no longer open the family book. What you added stays in it.${family.role === "owner" && next ? ` ${next.name} becomes the owner.` : ""}`
+            : `You can no longer open the family book. What you added stays in it.${family.role === "owner" && next ? ` ${next.name} becomes the owner, and the book can only be read unless they have a paid plan.` : ""}`
         }
         action={isLast ? "End it" : "Leave"}
         busy={leave.isPending}

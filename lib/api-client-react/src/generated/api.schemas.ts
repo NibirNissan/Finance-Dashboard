@@ -74,6 +74,8 @@ export interface Family {
   members: FamilyMember[];
   /** The invite that works now. Only the owner sees it. */
   invite?: FamilyInvite;
+  /** False while the owner has no paid plan. The book can then only be read. */
+  open: boolean;
 }
 
 export interface MyFamily {

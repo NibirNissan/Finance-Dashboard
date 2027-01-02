@@ -12,6 +12,7 @@ import {
 import { Loader2 } from "lucide-react";
 import { AppIcon } from "@/components/app-icon";
 import { rememberBook } from "@/hooks/use-book";
+import { useSite } from "@/hooks/use-site";
 import { toast } from "@/hooks/use-toast";
 import { keepInvite, serverReason } from "@/lib/family-invite";
 
@@ -22,6 +23,7 @@ const quietLink = "flex h-11 w-full items-center justify-center rounded-xl text-
 /** Where an invite link leads. Nothing is joined before the person says so. */
 export default function Join({ code }: { code: string }) {
   const { isLoaded, isSignedIn } = useAuth();
+  const { brandName } = useSite();
 
   useEffect(() => {
     // Signing up leads through other pages, which bring them back here
@@ -35,7 +37,7 @@ export default function Join({ code }: { code: string }) {
         {!isLoaded ? <Waiting /> : isSignedIn ? <Invited code={code} /> : (
           <>
             <Words title="You’re invited to share expenses">
-              Someone at home keeps a family book on Expense Tracker. Sign up or sign in, and you can join it.
+              Someone at home keeps a family book on {brandName}. Sign up or sign in, and you can join it for free.
             </Words>
             <div className="grid gap-2">
               <Link href="/sign-up" data-testid="link-join-sign-up" className={mainButton}>Create free account</Link>

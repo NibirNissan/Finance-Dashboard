@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { User, Users, Loader2, ArrowRight } from "lucide-react";
+import { useSite } from "@/hooks/use-site";
 import { AppIcon } from "@/components/app-icon";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -49,6 +50,7 @@ export default function Onboarding() {
   const [error, setError] = useState<string | null>(null);
   const [, navigate] = useLocation();
   const queryClient = useQueryClient();
+  const { brandName } = useSite();
 
   async function confirm() {
     if (!selected || saving) return;
@@ -80,7 +82,7 @@ export default function Onboarding() {
       <div className="mb-10 flex flex-col items-center gap-3">
         <AppIcon className="size-16" />
         <span className="text-sm font-semibold tracking-widest text-stone-500 uppercase">
-          Expense Tracker
+          {brandName}
         </span>
       </div>
 

@@ -76,7 +76,7 @@ export function ExpenseEditorProvider({
 }) {
   const queryClient = useQueryClient();
   const { user } = useLocalUser();
-  const { book } = useBook();
+  const { book, readOnly } = useBook();
   // A save keeps the values it started with, so switching books midway can't misplace it
   const params = bookParams(book);
   const listKey = getListExpensesQueryKey(params);
@@ -324,6 +324,10 @@ export function ExpenseEditorProvider({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [shortcut]);
 
+  /** Some empty pages still offer to add. */
+  const sayReadOnly = () =>
+    void toast({ title: "The family book can only be read", description: "Its owner needs a paid plan to open it again." });
+
   const colorOf = (category: string) =>
     categoryColorMap[category] ?? getCategoryColor(category, 0);
 
@@ -333,8 +337,8 @@ export function ExpenseEditorProvider({
         list,
         allCategories,
         colorOf,
-        openAdd: (draft) => openAdd(draft),
-        openVoice: () => openVoice(),
+        openAdd: (draft) => (readOnly ? sayReadOnly() : openAdd(draft)),
+        openVoice: () => (readOnly ? sayReadOnly() : openVoice()),
         openEdit: (expense) => openEdit(expense),
         askDelete: setDeleting,
         refresh,
