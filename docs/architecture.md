@@ -85,13 +85,29 @@ lib/
 
 ---
 
+## Paid Plans
+
+Adding expenses is free. `income` and `family` are paid features.
+
+- The rule lives on the server, in `api-server/src/lib/plans.ts`: a feature is open for admins, for a paid plan whose `subscription_expiry` is ahead, or when the admin has switched its lock off (`system_settings.locked_features`).
+- Routes use `requireFeature("income")` after `requireAuth`, or `await hasFeature(user, "family")`, both from `lib/features.ts`. A locked route answers 402 with `code: "upgrade_required"`.
+- The web app gets the answer in `features` on `/api/user/profile`. Use `useFeature()` to check it, `<UpgradeCard>` to offer the upgrade and `paidPage()` to lock a whole page.
+- Nothing is deleted when a plan ends. Locked entries come back when it is renewed.
+- `pricing_plans.price` is in taka and is what people send. `price_usd` is only shown. A taka price of 0 means "not set yet", and the plan can't be bought.
+
+## Site Design
+
+`system_settings.site` holds the wording and colors changed in the admin panel's Design tab. Built-in values are in the web app's `lib/site.ts`, and allowed fields in the server's `lib/site.ts`. Read them with `useSite()`.
+
+---
+
 ## Payment Flow
 
-1. User selects a plan on `/pricing` and chooses bKash or Nagad
-2. They send money to the admin's number (fetched from `system_settings`) and submit a Transaction ID via the checkout modal
+1. User selects a plan on `/pricing`. Only methods with a number in the admin settings are offered
+2. They send money to that number and submit the Transaction ID
 3. A `payment_requests` row is created with `status = 'pending'`
-4. Admin reviews submissions in the Verification Queue tab of `/admin`
-5. On approval, the user's `subscription_plan` is updated and an `admin_logs` entry is recorded
+4. Admin reviews submissions in the Payments tab of `/admin`
+5. On approval, the plan's months are added to any time left and an `admin_logs` entry is recorded. An approval can be taken back, which removes those months; a rejection can be approved later
 6. The user sees a dashboard banner ("pending" / "rejected") until their plan activates
 
 ---
@@ -106,5 +122,6 @@ The application is designed to deploy on **Render** (or similar Node.js-compatib
 | `CLERK_PUBLISHABLE_KEY` | Clerk public key |
 | `CLERK_SECRET_KEY` | Clerk server-side secret |
 | `VITE_CLERK_PUBLISHABLE_KEY` | Clerk public key for Vite frontend build |
+| `ADMIN_EMAILS` | Optional. Comma-separated emails that become admins when they next open the app |
 | `SESSION_SECRET` | Express session secret |
 | `PORT` | Port for the API server (set automatically by Render) |

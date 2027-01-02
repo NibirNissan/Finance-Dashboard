@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import type { MouseEvent, ReactNode } from "react";
 import { Link } from "wouter";
 import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
@@ -19,9 +20,11 @@ import { AppIcon } from "@/components/app-icon";
 import { ExpenseEditorProvider, useExpenseEditor } from "@/components/expense-editor";
 import { IncomeEditorProvider, useIncomeEditor } from "@/components/income-editor";
 import { ModeSwitch } from "@/components/mode-switch";
+import { useFeature } from "@/hooks/use-feature";
 import { useLocalUser } from "@/hooks/use-local-user";
 import { useScrollingDown } from "@/hooks/use-scrolling-down";
-import { useLedgerMode } from "@/lib/ledger-mode";
+import { useSite } from "@/hooks/use-site";
+import { rememberMode, useLedgerMode } from "@/lib/ledger-mode";
 import type { LedgerMode } from "@/lib/ledger-mode";
 
 interface NavItem {
@@ -72,13 +75,20 @@ const backToTop = (event: MouseEvent) => {
  */
 export function AppShell({ path, children }: { path: string; children: ReactNode }) {
   const mode = useLedgerMode();
-  const canAdd = NAV_ITEMS[mode].some((item) => item.path === path && item.canAdd);
+  const hasIncome = useFeature("income");
+  const isLocked = mode === "income" && !hasIncome;
+  const canAdd = !isLocked && NAV_ITEMS[mode].some((item) => item.path === path && item.canAdd);
+
+  // Someone who only looked at a locked ledger should not find it again when they next open the app
+  useEffect(() => {
+    if (isLocked) rememberMode("expense");
+  }, [isLocked, path]);
 
   return (
     <LazyMotion features={domAnimation} strict>
       <MotionConfig reducedMotion="user">
         <ExpenseEditorProvider shortcut={canAdd && mode === "expense"}>
-          <IncomeEditorProvider active={mode === "income"} shortcut={canAdd && mode === "income"}>
+          <IncomeEditorProvider active={mode === "income" && hasIncome} shortcut={canAdd && mode === "income"}>
             <div className="app-canvas grain min-h-[100dvh] bg-background">
               <Sidebar path={path} mode={mode} />
               <main className="pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:ml-[238px] md:pb-0">
@@ -100,6 +110,7 @@ export function AppShell({ path, children }: { path: string; children: ReactNode
 
 function Sidebar({ path, mode }: { path: string; mode: LedgerMode }) {
   const { user } = useLocalUser();
+  const { brandName } = useSite();
   const items = user?.role === "admin" ? [...NAV_ITEMS[mode], ADMIN_ITEM] : NAV_ITEMS[mode];
   const activeIndex = items.findIndex((item) => item.path === path);
 
@@ -107,7 +118,7 @@ function Sidebar({ path, mode }: { path: string; mode: LedgerMode }) {
     <aside className="app-sidebar no-scrollbar fixed inset-y-0 left-0 z-10 hidden w-[238px] flex-col overflow-y-auto bg-sidebar px-6 py-7 text-sidebar-foreground md:flex">
       <div className="flex items-center gap-2.5">
         <AppIcon />
-        <span className="whitespace-nowrap font-serif text-[23px] tracking-tight">Expense Tracker</span>
+        <span className="min-w-0 truncate font-serif text-[23px] tracking-tight">{brandName}</span>
       </div>
       <div className="mt-8"><ModeSwitch mode={mode} dark /></div>
       <div className="mt-7 text-[10px] font-semibold uppercase tracking-[.18em] text-sidebar-foreground/45">
