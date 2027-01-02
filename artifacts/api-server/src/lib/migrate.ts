@@ -108,6 +108,26 @@ CREATE TABLE IF NOT EXISTS incomes (
 
 CREATE INDEX IF NOT EXISTS incomes_user_date ON incomes (user_id, date);
 
+-- ── push notifications ─────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id              SERIAL PRIMARY KEY,
+  user_id         INTEGER     NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint        TEXT        NOT NULL UNIQUE,
+  p256dh          TEXT        NOT NULL,
+  auth            TEXT        NOT NULL,
+  last_checked_on DATE,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS push_subscriptions_user ON push_subscriptions (user_id);
+
+CREATE TABLE IF NOT EXISTS push_keys (
+  id          INTEGER PRIMARY KEY,
+  public_key  TEXT NOT NULL,
+  private_key TEXT NOT NULL
+);
+
 -- ── pricing_plans ──────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS pricing_plans (

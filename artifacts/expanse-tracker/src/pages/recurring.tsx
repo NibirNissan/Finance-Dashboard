@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { CalendarCheck, Check, Plus, Repeat } from "lucide-react";
 import type { Expense } from "@workspace/api-client-react";
+import { BillReminders } from "@/components/bill-reminders";
 import { useExpenseEditor } from "@/components/expense-editor";
 import { EmptyState, WithExpenses } from "@/components/ledger-state";
 import { PageHeader } from "@/components/page-header";
@@ -55,6 +56,8 @@ function RecurringList({ expenses }: { expenses: Expense[] }) {
           <p data-testid="text-recurring-due" className="mt-3 font-mono text-3xl tracking-[-.06em]">{money(dueTotal)}</p>
         </div>
       </section>
+
+      <BillReminders />
 
       {due.length > 0 ? (
         <Group title="Not added this month">

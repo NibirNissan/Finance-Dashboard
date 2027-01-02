@@ -1,6 +1,7 @@
 import { useAuth, useClerk } from "@clerk/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { IncomeKind } from "@workspace/api-client-react";
+import { forgetRemindersOnSignOut } from "@/lib/bill-reminders";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -40,8 +41,10 @@ export function useLocalUser() {
     retry: 1,
   });
 
-  const logout = () =>
-    signOut({ redirectUrl: `${window.location.origin}${basePath || "/"}` });
+  const logout = async () => {
+    await forgetRemindersOnSignOut();
+    await signOut({ redirectUrl: `${window.location.origin}${basePath || "/"}` });
+  };
 
   const updateUser = (updated: LocalUser) => {
     queryClient.setQueryData(["local-user-profile"], updated);

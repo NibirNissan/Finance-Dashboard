@@ -16,7 +16,7 @@ function wasDismissed() {
   }
 }
 
-function IosSteps() {
+export function IosSteps() {
   return (
     <>
       Tap Share <Share className="inline w-3.5 h-3.5 -mt-1" aria-hidden />, then{" "}

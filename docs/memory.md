@@ -49,6 +49,7 @@
 - [x] `/expenses`: search and filter across every month
 - [x] `/insights`: daily average, comparison with the month before, daily chart, change per category
 - [x] `/recurring`: monthly costs, with the ones not added yet this month
+- [x] Bill reminders (Web Push), switched on per device on `/recurring`: at 9 AM Bangladesh time on the day a bill was last added, then 3 and 7 days later while it is missing (`dueBills.ts` has the rules, `billReminders.ts` the daily check). The signing keys are made on first use and kept in `push_keys`; replacing them turns reminders off on every device. iPhones need the app on the home screen
 
 ### User Profile
 - [x] View name, email (read-only — managed by Clerk), account type, phone

@@ -49,6 +49,7 @@ All table definitions live in `lib/db/src/schema/`:
 | `pricing-plans.ts` | `pricing_plans` — subscription tiers |
 | `system-settings.ts` | `system_settings` — global config incl. bKash/Nagad numbers |
 | `payment-requests.ts` | `payment_requests` — bKash/Nagad manual payment submissions |
+| `push.ts` | `push_subscriptions` — devices with bill reminders on; `push_keys` — the key pair that signs notifications |
 | `admin-logs.ts` | `admin_logs` — audit trail for admin actions |
 
 ### Migrations

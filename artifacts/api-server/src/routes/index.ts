@@ -7,6 +7,7 @@ import adminRouter from "./admin";
 import subscriptionRouter from "./subscription";
 import cmsRouter from "./cms";
 import paymentsRouter from "./payments";
+import remindersRouter from "./reminders";
 
 const router: IRouter = Router();
 
@@ -18,5 +19,6 @@ router.use(incomesRouter);
 router.use(adminRouter);
 router.use(subscriptionRouter);
 router.use(paymentsRouter);
+router.use(remindersRouter);
 
 export default router;
