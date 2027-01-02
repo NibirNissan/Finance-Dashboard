@@ -37,8 +37,10 @@ import { AnimatedMoney } from "@/components/animated-money";
 import { APP_ICON_URL } from "@/components/app-icon";
 import { useExpenseEditor } from "@/components/expense-editor";
 import { ExpenseRow } from "@/components/expense-row";
+import { MonthBalance } from "@/components/month-balance";
 import { PageHeader } from "@/components/page-header";
 import { dateOnly, money, monthLabel, prettyDate, shiftMonth, thisMonth } from "@/lib/expense-format";
+import { lastMonthWithExpenses } from "@/lib/earlier-month";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 const currentMonth = thisMonth();
@@ -120,6 +122,15 @@ export default function Dashboard() {
     ? expenses.reduce((sum, expense) => sum + expense.amount, 0)
     : (summary.data?.total ?? 0);
   const count = list.data ? expenses.length : (summary.data?.transactionCount ?? 0);
+  // A new month starts empty, which can look as if the older entries are gone
+  const earlierMonth = useMemo(
+    () => (list.data && count === 0 ? lastMonthWithExpenses(list.data, selectedMonth) : undefined),
+    [list.data, count, selectedMonth],
+  );
+  const showEarlierMonth = (month: string) => {
+    setSelectedMonth(month);
+    setFilter("All");
+  };
   const grouped = useMemo(
     () =>
       allCategories.map((category) => ({
@@ -293,7 +304,7 @@ export default function Dashboard() {
         </PageHeader>
          <div className="mx-auto max-w-[1240px] px-4 pb-28 pt-5 sm:px-5 sm:pt-7 md:px-10 md:py-10">
           <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
-             <section className="feature-card relative overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground shadow-lg sm:p-6 md:p-8 rise">
+             <section className="feature-card relative overflow-clip rounded-2xl bg-primary p-5 text-primary-foreground shadow-lg sm:p-6 md:p-8 rise">
               <div className="absolute -right-10 -top-16 size-64 rounded-full border-[28px] border-accent/20" />
               <div className="absolute -bottom-24 right-28 size-56 rounded-full border border-sidebar-primary/20" />
               <div className="relative">
@@ -312,6 +323,16 @@ export default function Dashboard() {
                     <ArrowUpRight size={14} /> {selectedMonth === currentMonth ? "this month" : "selected month"}
                   </span>
                 </div>
+                {earlierMonth && (
+                  <button
+                    onClick={() => showEarlierMonth(earlierMonth)}
+                    data-testid="button-earlier-month"
+                    className="mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-primary-foreground/25 text-sm font-semibold transition hover:bg-primary-foreground/10"
+                  >
+                    <ArrowLeft size={15} /> See {monthLabel(earlierMonth)} expenses
+                  </button>
+                )}
+                {(list.data || summary.data) && <MonthBalance month={selectedMonth} spent={total} />}
               </div>
             </section>
              <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6 md:p-8 rise delay-1">
@@ -467,6 +488,15 @@ export default function Dashboard() {
                   <button onClick={() => openAdd()} data-testid="button-empty-add" className="mt-1 flex items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground">
                     <Plus size={15} /> Add expense
                   </button>
+                  {earlierMonth && (
+                    <button
+                      onClick={() => showEarlierMonth(earlierMonth)}
+                      data-testid="button-empty-earlier-month"
+                      className="flex h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-muted-foreground transition hover:bg-muted hover:text-foreground"
+                    >
+                      <ArrowLeft size={15} /> See {monthLabel(earlierMonth)} expenses
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div key={`${selectedMonth}-${filter}`}>
