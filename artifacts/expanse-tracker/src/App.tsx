@@ -20,6 +20,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppShell } from "@/components/app-shell";
 import { InstallBanner } from "@/components/install-app";
+import { paidPage } from "@/components/upgrade-card";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Landing from "@/pages/landing";
@@ -34,8 +35,10 @@ import Pricing from "@/pages/pricing";
 import Admin from "@/pages/admin";
 import Onboarding from "@/pages/onboarding";
 import { useLocalUser } from "@/hooks/use-local-user";
+import { useSite } from "@/hooks/use-site";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { MODE_HOME, rememberedMode } from "@/lib/ledger-mode";
+import { appCss } from "@/lib/site";
 
 // ── Clerk config (copy verbatim — resolved at runtime from hostname) ──────────
 const clerkPubKey = publishableKeyFromHost(
@@ -117,7 +120,7 @@ const queryClient = new QueryClient();
 // ── Sign-in / sign-up page wrappers ──────────────────────────────────────────
 function SignInPage() {
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[#F5F0E8] px-4">
+    <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--site-page,#F5F0E8)] px-4">
       <SignIn
         routing="path"
         path={`${basePath}/sign-in`}
@@ -129,7 +132,7 @@ function SignInPage() {
 
 function SignUpPage() {
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-[#F5F0E8] px-4">
+    <div className="flex min-h-[100dvh] items-center justify-center bg-[var(--site-page,#F5F0E8)] px-4">
       <SignUp
         routing="path"
         path={`${basePath}/sign-up`}
@@ -137,6 +140,16 @@ function SignUpPage() {
       />
     </div>
   );
+}
+
+/** Applies the name and colors chosen in the admin panel. */
+function SiteLook() {
+  const site = useSite();
+  useEffect(() => {
+    document.title = site.brandName;
+  }, [site.brandName]);
+  const css = appCss(site);
+  return css ? <style>{css}</style> : null;
 }
 
 // ── Cache invalidation on user change ────────────────────────────────────────
@@ -240,9 +253,9 @@ const SHELL_PAGES: Record<string, ComponentType> = {
   "/expenses": Expenses,
   "/insights": Insights,
   "/recurring": Recurring,
-  "/income": Income,
-  "/income/payments": IncomePayments,
-  "/income/clients": IncomeClients,
+  "/income": paidPage("income", Income),
+  "/income/payments": paidPage("income", IncomePayments),
+  "/income/clients": paidPage("income", IncomeClients),
   "/profile": Profile,
   "/pricing": () => <Pricing inShell />,
 };
@@ -315,6 +328,7 @@ function ClerkProviderWithRoutes() {
       <QueryClientProvider client={queryClient}>
         <ClerkQueryClientCacheInvalidator />
         <TooltipProvider>
+          <SiteLook />
           <InstallBanner />
           <Router />
           <Toaster />

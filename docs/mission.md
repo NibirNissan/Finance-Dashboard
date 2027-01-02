@@ -21,12 +21,12 @@ Most people in Bangladesh have no structured way to record expenses. They either
 
 ## Currency
 
-All monetary values are expressed exclusively in **Bangladeshi Taka (BDT, ৳)**. No other currency is displayed or accepted.
+Expenses, income and payments are in **Bangladeshi Taka (BDT, ৳)**. Plan prices are also shown in US dollars, but are paid in taka.
 
 ## Business Model
 
-- **Free tier** — up to 20 expenses/month, 3 categories, monthly summary only.
-- **Monthly plan** — ৳100/month — unlimited expenses, all categories, full history.
-- **Yearly plan** — ৳500/year — everything in Monthly, 2 months free, priority support, family sharing.
+- **Free:** unlimited expenses.
+- **Monthly, $2.99:** adds income and family sharing.
+- **Yearly, $24.99:** the same as Monthly, about 30% cheaper.
 
 Subscription state is managed in the `users` table (`subscriptionPlan`, `subscriptionExpiry`) and controlled by admins via the CMS or by users via the `/pricing` page.

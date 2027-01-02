@@ -10,6 +10,7 @@ import {
   UpdateIncomeParams,
   UpdateIncomeResponse,
 } from "@workspace/api-zod";
+import { requireFeature } from "../lib/features";
 import { requireAuth } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -17,7 +18,7 @@ const router: IRouter = Router();
 const ownIncome = (id: number, userId: number) =>
   and(eq(incomesTable.id, id), eq(incomesTable.userId, userId));
 
-router.get("/incomes", requireAuth, async (req, res): Promise<void> => {
+router.get("/incomes", requireAuth, requireFeature("income"), async (req, res): Promise<void> => {
   const incomes = await db
     .select()
     .from(incomesTable)
@@ -27,7 +28,7 @@ router.get("/incomes", requireAuth, async (req, res): Promise<void> => {
   res.json(ListIncomesResponse.parse(incomes));
 });
 
-router.post("/incomes", requireAuth, async (req, res): Promise<void> => {
+router.post("/incomes", requireAuth, requireFeature("income"), async (req, res): Promise<void> => {
   const parsed = CreateIncomeBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -46,7 +47,7 @@ router.post("/incomes", requireAuth, async (req, res): Promise<void> => {
   res.status(201).json(CreateIncomeResponse.parse(income));
 });
 
-router.patch("/incomes/:id", requireAuth, async (req, res): Promise<void> => {
+router.patch("/incomes/:id", requireAuth, requireFeature("income"), async (req, res): Promise<void> => {
   const params = UpdateIncomeParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -71,7 +72,7 @@ router.patch("/incomes/:id", requireAuth, async (req, res): Promise<void> => {
   res.json(UpdateIncomeResponse.parse(income));
 });
 
-router.delete("/incomes/:id", requireAuth, async (req, res): Promise<void> => {
+router.delete("/incomes/:id", requireAuth, requireFeature("income"), async (req, res): Promise<void> => {
   const params = DeleteIncomeParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

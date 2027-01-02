@@ -2,6 +2,8 @@ import { Router, type IRouter } from "express";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { db, incomeKindEnum, usersTable } from "@workspace/db";
+import { featuresOf } from "../lib/features";
+import { planIsActive } from "../lib/plans";
 import { requireAuth } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -20,7 +22,7 @@ const UpdateAccountTypeBody = z.object({
   accountType: z.enum(["Single Person", "Family"]),
 });
 
-function publicUser(user: typeof usersTable.$inferSelect) {
+async function publicUser(user: typeof usersTable.$inferSelect) {
   return {
     id: user.id,
     name: user.name,
@@ -31,6 +33,9 @@ function publicUser(user: typeof usersTable.$inferSelect) {
     role: user.role,
     subscriptionPlan: user.subscriptionPlan,
     subscriptionExpiry: user.subscriptionExpiry?.toISOString() ?? null,
+    /** False once a paid plan has run out. */
+    planActive: planIsActive(user),
+    features: await featuresOf(user),
     status: user.status,
   };
 }
@@ -38,7 +43,7 @@ function publicUser(user: typeof usersTable.$inferSelect) {
 // GET — return the JIT-provisioned local user attached by requireAuth
 router.get("/user/profile", requireAuth, async (req, res): Promise<void> => {
   try {
-    res.json(publicUser(req.localUser!));
+    res.json(await publicUser(req.localUser!));
   } catch (err) {
     console.error("GET /user/profile error:", err);
     res.status(500).json({ error: "Failed to load profile" });
@@ -64,7 +69,7 @@ router.patch("/user/account-type", requireAuth, async (req, res): Promise<void> 
     return;
   }
 
-  res.json(publicUser(user));
+  res.json(await publicUser(user));
 });
 
 router.patch("/user/profile", requireAuth, async (req, res): Promise<void> => {
@@ -91,7 +96,7 @@ router.patch("/user/profile", requireAuth, async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(publicUser(user));
+  res.json(await publicUser(user));
 });
 
 export default router;

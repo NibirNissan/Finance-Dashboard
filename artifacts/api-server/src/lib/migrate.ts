@@ -294,6 +294,57 @@ UPDATE admin_logs SET description = '' WHERE description IS NULL;
 ALTER TABLE admin_logs
   ALTER COLUMN action_type SET NOT NULL,
   ALTER COLUMN description SET NOT NULL;
+
+-- ── Paid plans ─────────────────────────────────────────────────────────────
+
+ALTER TABLE system_settings
+  ADD COLUMN IF NOT EXISTS locked_features TEXT[] NOT NULL DEFAULT '{income,family}',
+  ADD COLUMN IF NOT EXISTS site            JSONB  NOT NULL DEFAULT '{}';
+
+ALTER TABLE payment_requests
+  ADD COLUMN IF NOT EXISTS review_note TEXT NOT NULL DEFAULT '',
+  ALTER COLUMN amount TYPE NUMERIC(10,2);
+
+-- Runs once: afterwards the admin panel owns the plans
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = current_schema()
+                   AND table_name = 'pricing_plans' AND column_name = 'price_usd') THEN
+    ALTER TABLE pricing_plans
+      ADD COLUMN price_usd NUMERIC(10,2),
+      ADD COLUMN IF NOT EXISTS badge TEXT NOT NULL DEFAULT '';
+
+    -- An existing taka price stays. A new plan gets 0, "not set yet", and can't be bought until it has one.
+    UPDATE pricing_plans SET price_usd = 2.99, is_active = TRUE,
+      features = ARRAY['Everything in Free', 'Income tracking', 'Family sharing']
+      WHERE slug = 'monthly';
+    INSERT INTO pricing_plans (plan_name, slug, price, price_usd, duration_in_months, features, sort_order)
+      SELECT 'Monthly', 'monthly', 0, 2.99, 1,
+             ARRAY['Everything in Free', 'Income tracking', 'Family sharing'], 1
+      WHERE NOT EXISTS (SELECT 1 FROM pricing_plans WHERE slug = 'monthly');
+
+    UPDATE pricing_plans SET price_usd = 24.99, is_active = TRUE, badge = 'Save 30%',
+      features = ARRAY['Everything in Monthly', 'Pay once for the whole year']
+      WHERE slug = 'yearly';
+    INSERT INTO pricing_plans (plan_name, slug, price, price_usd, duration_in_months, features, badge, sort_order)
+      SELECT 'Yearly', 'yearly', 0, 24.99, 12,
+             ARRAY['Everything in Monthly', 'Pay once for the whole year'], 'Save 30%', 2
+      WHERE NOT EXISTS (SELECT 1 FROM pricing_plans WHERE slug = 'yearly');
+  END IF;
+END $$;
+
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = current_schema()
+                   AND table_name = 'users' AND column_name = 'last_seen_at') THEN
+    ALTER TABLE users ADD COLUMN last_seen_at TIMESTAMPTZ;
+    -- The best guess for the time before visits were noted: the last entry they added
+    UPDATE users SET last_seen_at = GREATEST(
+      (SELECT MAX(created_at) FROM expenses WHERE user_id = users.id),
+      (SELECT MAX(created_at) FROM incomes  WHERE user_id = users.id),
+      users.created_at);
+  END IF;
+END $$;
 `;
 
 export async function runMigrations(): Promise<void> {

@@ -9,6 +9,9 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { AppIcon } from "@/components/app-icon";
+import { useSite } from "@/hooks/use-site";
+import { publicPageVars } from "@/lib/site";
+import type { Site } from "@/lib/site";
 
 const slides = [
   {
@@ -67,7 +70,14 @@ const steps = [
   },
 ];
 
+const FEATURE_ICONS = [PenLine, TrendingUp, FileText];
+
 export default function Landing() {
+  return <LandingPage site={useSite()} />;
+}
+
+/** Takes the site as a prop so the admin panel can preview changes before they are saved. */
+export function LandingPage({ site }: { site: Site }) {
   const [, navigate] = useLocation();
   const [slide, setSlide] = useState(0);
 
@@ -77,12 +87,12 @@ export default function Landing() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#F5F0E8] text-stone-900 font-sans">
+    <div style={publicPageVars(site)} className="min-h-screen bg-[var(--site-page,#F5F0E8)] text-stone-900 font-sans">
       {/* ── Navbar ── */}
-      <nav className="sticky top-0 z-50 bg-[#F5F0E8]/90 backdrop-blur border-b border-stone-200 px-6 py-3 flex items-center justify-between">
+      <nav className="sticky top-0 z-50 bg-[var(--site-page,#F5F0E8)]/90 backdrop-blur border-b border-stone-200 px-6 py-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <AppIcon />
-          <span className="font-semibold tracking-tight text-stone-900">Expense Tracker</span>
+          <span className="font-semibold tracking-tight text-stone-900">{site.brandName}</span>
         </div>
         <div className="flex gap-2">
           <button
@@ -112,33 +122,31 @@ export default function Landing() {
         <div className="flex-1 space-y-6">
           <div className="inline-flex items-center gap-2 bg-amber-100 text-amber-800 text-xs font-medium px-3 py-1.5 rounded-full border border-amber-200">
             <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-            Personal finance, simplified
+            {site.heroBadge}
           </div>
           <h1 className="text-5xl lg:text-6xl font-serif font-bold leading-tight text-stone-900">
-            Your money,
+            {site.heroTitle}
             <br />
-            <span className="text-amber-500">clearly.</span>
+            <span className="text-amber-500">{site.heroHighlight}</span>
           </h1>
           <p className="text-lg text-stone-600 max-w-md leading-relaxed">
-            Expense Tracker helps you log daily expenses, understand monthly
-            spending patterns, and stay on top of recurring bills — all in one
-            clean dashboard.
+            {site.heroText}
           </p>
           <div className="flex items-center gap-4 pt-2">
             <button
               onClick={() => navigate("/sign-up")}
               className="flex items-center gap-2 bg-stone-900 text-white px-5 py-3 rounded-xl hover:bg-stone-800 transition-colors font-medium"
             >
-              Start for free <ChevronRight className="w-4 h-4" />
+              {site.heroButton} <ChevronRight className="w-4 h-4" />
             </button>
-            <button
+            {site.showSteps && <button
               onClick={() => {
                 document.getElementById("how-it-works")?.scrollIntoView({ behavior: "smooth" });
               }}
               className="text-sm text-stone-500 hover:text-stone-800 transition-colors"
             >
               See how it works ↓
-            </button>
+            </button>}
           </div>
           <div className="flex items-center gap-6 pt-4 text-sm text-stone-500">
             <div className="flex items-center gap-1.5">
@@ -181,7 +189,7 @@ export default function Landing() {
             </p>
 
             {/* Mini dashboard preview */}
-            <div className="bg-[#F5F0E8] rounded-xl p-4 space-y-3">
+            <div className="bg-[var(--site-page,#F5F0E8)] rounded-xl p-4 space-y-3">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-medium text-stone-600">This month</span>
                 <span className="text-xs font-mono font-bold text-stone-900">৳4,820</span>
@@ -207,49 +215,36 @@ export default function Landing() {
       </section>
 
       {/* ── Feature cards ── */}
-      <section className="bg-stone-900 text-white py-20 px-6">
+      {site.showFeatures && <section className="bg-stone-900 text-white py-20 px-6">
         <div className="max-w-5xl mx-auto">
           <p className="text-amber-400 text-sm font-medium uppercase tracking-widest mb-3">
-            Why Expense Tracker
+            Why {site.brandName}
           </p>
           <h2 className="text-3xl font-serif font-bold mb-12 max-w-lg">
-            Everything you need to understand your spending
+            {site.featuresTitle}
           </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {[
-              {
-                icon: PenLine,
-                title: "Quick Add",
-                desc: "Log any expense in under 10 seconds with our minimal entry form.",
-              },
-              {
-                icon: TrendingUp,
-                title: "Live Totals",
-                desc: "Watch your monthly totals update in real time as you log expenses.",
-              },
-              {
-                icon: FileText,
-                title: "PDF Reports",
-                desc: "Download a clean PDF summary of any month at any time.",
-              },
-            ].map(({ icon: Icon, title, desc }) => (
+            {site.features.map(({ title, text }, index) => {
+              const Icon = FEATURE_ICONS[index % FEATURE_ICONS.length];
+              return (
               <div
-                key={title}
+                key={index}
                 className="bg-white/5 rounded-2xl p-6 border border-white/10 hover:bg-white/8 transition-colors"
               >
                 <div className="w-10 h-10 bg-amber-400/20 rounded-xl flex items-center justify-center mb-4">
                   <Icon className="w-5 h-5 text-amber-400" />
                 </div>
                 <h3 className="font-semibold text-lg mb-2">{title}</h3>
-                <p className="text-white/60 text-sm leading-relaxed">{desc}</p>
+                <p className="text-white/60 text-sm leading-relaxed">{text}</p>
               </div>
-            ))}
+              );
+            })}
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* ── Slideshow ── */}
-      <section className="py-24 px-6 bg-[#F5F0E8]">
+      {site.showPreview && <section className="py-24 px-6 bg-[var(--site-page,#F5F0E8)]">
         <div className="max-w-5xl mx-auto flex flex-col lg:flex-row items-center gap-16">
           <div className="flex-1 space-y-4">
             <p className="text-amber-600 text-sm font-medium uppercase tracking-widest">
@@ -293,10 +288,10 @@ export default function Landing() {
             </div>
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* ── How it works ── */}
-      <section id="how-it-works" className="py-24 px-6 bg-stone-100">
+      {site.showSteps && <section id="how-it-works" className="py-24 px-6 bg-stone-100">
         <div className="max-w-4xl mx-auto text-center mb-16">
           <p className="text-amber-600 text-sm font-medium uppercase tracking-widest mb-3">
             Simple process
@@ -334,15 +329,15 @@ export default function Landing() {
             Get started free <ChevronRight className="w-4 h-4" />
           </button>
         </div>
-      </section>
+      </section>}
 
       {/* ── Footer ── */}
       <footer className="bg-stone-900 text-white/40 py-8 px-6 text-center text-sm">
         <div className="flex items-center justify-center gap-2 mb-2">
           <AppIcon className="size-7" />
-          <span className="text-white/70 font-medium">Expense Tracker</span>
+          <span className="text-white/70 font-medium">{site.brandName}</span>
         </div>
-        <p>Your personal finance, clearly tracked.</p>
+        <p>{site.footerText}</p>
       </footer>
     </div>
   );
