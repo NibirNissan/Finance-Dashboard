@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './budget';
 export * from './categoryTotal';
 export * from './errorResponse';
 export * from './expense';

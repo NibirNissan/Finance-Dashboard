@@ -231,6 +231,54 @@ export const GetMonthlySummaryResponse = zod.object({
 
 
 /**
+ * @summary List the monthly limits per category
+ */
+export const listBudgetsResponseCategoryMax = 120;
+
+export const listBudgetsResponseAmountMin = 0.01;
+export const listBudgetsResponseAmountMax = 9999999999.99;
+
+
+
+export const ListBudgetsResponseItem = zod.object({
+  "category": zod.string().min(1).max(listBudgetsResponseCategoryMax),
+  "amount": zod.number().min(listBudgetsResponseAmountMin).max(listBudgetsResponseAmountMax)
+}).describe('The most to spend in a category each month')
+export const ListBudgetsResponse = zod.array(ListBudgetsResponseItem)
+
+
+/**
+ * A category that is left out has no limit any more
+ * @summary Replace all monthly limits
+ */
+export const replaceBudgetsBodyCategoryMax = 120;
+
+export const replaceBudgetsBodyAmountMin = 0.01;
+export const replaceBudgetsBodyAmountMax = 9999999999.99;
+
+
+
+export const ReplaceBudgetsBodyItem = zod.object({
+  "category": zod.string().min(1).max(replaceBudgetsBodyCategoryMax),
+  "amount": zod.number().min(replaceBudgetsBodyAmountMin).max(replaceBudgetsBodyAmountMax)
+}).describe('The most to spend in a category each month')
+export const ReplaceBudgetsBody = zod.array(ReplaceBudgetsBodyItem).max(200)
+
+export const replaceBudgetsResponseCategoryMax = 120;
+
+export const replaceBudgetsResponseAmountMin = 0.01;
+export const replaceBudgetsResponseAmountMax = 9999999999.99;
+
+
+
+export const ReplaceBudgetsResponseItem = zod.object({
+  "category": zod.string().min(1).max(replaceBudgetsResponseCategoryMax),
+  "amount": zod.number().min(replaceBudgetsResponseAmountMin).max(replaceBudgetsResponseAmountMax)
+}).describe('The most to spend in a category each month')
+export const ReplaceBudgetsResponse = zod.array(ReplaceBudgetsResponseItem)
+
+
+/**
  * @summary List payments received
  */
 export const ListIncomesResponseItem = zod.object({
