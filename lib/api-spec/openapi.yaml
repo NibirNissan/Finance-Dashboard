@@ -12,6 +12,8 @@ tags:
     description: Health operations
   - name: expenses
     description: Expense tracking operations
+  - name: budgets
+    description: Monthly spending limits per category
   - name: incomes
     description: Money earned, kept apart from expenses
 paths:
@@ -245,6 +247,49 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /budgets:
+    get:
+      operationId: listBudgets
+      tags: [budgets]
+      summary: List the monthly limits per category
+      responses:
+        "200":
+          description: Limits by category name
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Budget"
+    put:
+      operationId: replaceBudgets
+      tags: [budgets]
+      summary: Replace all monthly limits
+      description: A category that is left out has no limit any more
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 200
+              items:
+                $ref: "#/components/schemas/Budget"
+      responses:
+        "200":
+          description: The limits as saved
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Budget"
+        "400":
+          description: Invalid limit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
   /incomes:
     get:
       operationId: listIncomes
@@ -402,6 +447,20 @@ components:
           type: ["string", "null"]
           maxLength: 500
       required: [title, amount, category, date]
+    Budget:
+      description: The most to spend in a category each month
+      type: object
+      properties:
+        category:
+          type: string
+          minLength: 1
+          maxLength: 120
+        amount:
+          type: number
+          format: double
+          minimum: 0.01
+          maximum: 9999999999.99
+      required: [category, amount]
     IncomeKind:
       description: Money from a business, from freelance work, or from a job
       type: string

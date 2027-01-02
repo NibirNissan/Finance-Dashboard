@@ -43,6 +43,7 @@
 - [x] Dark/light mode toggle (persisted in `localStorage`)
 - [x] Dynamic category colors (predefined palette + fallback cycle)
 - [x] "By category" progress bars
+- [x] Monthly limit per category (`budgets` table, `GET`/`PUT /api/budgets`): the bar then shows how much of the limit is used, green, then amber from 80%, then red past it. The same limit applies to every month
 - [x] Expense list (8 most recent for selected month) with edit/delete actions
 - [x] Announcement banner (shown when admin enables it via Global Settings)
 - [x] Sidebar navigation (Overview, Expenses, Insights, Recurring, Profile, Pricing, Admin Panel for admins); bottom tab bar on phones

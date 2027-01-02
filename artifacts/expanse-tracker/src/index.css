@@ -64,6 +64,8 @@
   --button-outline: rgba(24,52,74,.14); --badge-outline: rgba(24,52,74,.08);
   --category-1: #42647b; --category-2: #c49435; --category-3: #bf6654;
   --category-4: #5c7a5e; --category-5: #7b5c78; --category-6: #7b6e5c;
+  /* The same in every theme: these mean fine, nearly used up and past the limit */
+  --budget-ok: #10a06f; --budget-near: #f59e0b; --budget-over: #dc2f2f;
   --overlay: rgb(12 26 40 / .5);
   --opaque-button-border-intensity: -8; --tracking-normal: 0em; --spacing: .25rem;
 }

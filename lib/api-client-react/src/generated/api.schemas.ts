@@ -59,6 +59,22 @@ export interface ExpenseInput {
 }
 
 /**
+ * The most to spend in a category each month
+ */
+export interface Budget {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  category: string;
+  /**
+     * @minimum 0.01
+     * @maximum 9999999999.99
+     */
+  amount: number;
+}
+
+/**
  * Money from a business, from freelance work, or from a job
  */
 export type IncomeKind = typeof IncomeKind[keyof typeof IncomeKind];

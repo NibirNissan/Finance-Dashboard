@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  Budget,
   ErrorResponse,
   Expense,
   ExpenseInput,
@@ -739,6 +740,155 @@ export function useGetMonthlySummary<TData = Awaited<ReturnType<typeof getMonthl
 
 
 
+
+export const getListBudgetsUrl = () => {
+
+
+
+
+  return `/api/budgets`
+}
+
+/**
+ * @summary List the monthly limits per category
+ */
+export const listBudgets = async ( options?: Parameters<typeof customFetch>[1]): Promise<Budget[]> => {
+
+  return customFetch<Budget[]>(getListBudgetsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBudgetsQueryKey = () => {
+    return [
+    `/api/budgets`
+    ] as const;
+    }
+
+
+export const getListBudgetsQueryOptions = <TData = Awaited<ReturnType<typeof listBudgets>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBudgets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBudgetsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBudgets>>> = ({ signal }) => listBudgets({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBudgets>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListBudgetsQueryResult = NonNullable<Awaited<ReturnType<typeof listBudgets>>>
+export type ListBudgetsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the monthly limits per category
+ */
+
+export function useListBudgets<TData = Awaited<ReturnType<typeof listBudgets>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBudgets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListBudgetsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getReplaceBudgetsUrl = () => {
+
+
+
+
+  return `/api/budgets`
+}
+
+/**
+ * A category that is left out has no limit any more
+ * @summary Replace all monthly limits
+ */
+export const replaceBudgets = async (budget: Budget[], options?: Parameters<typeof customFetch>[1]): Promise<Budget[]> => {
+
+  return customFetch<Budget[]>(getReplaceBudgetsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(budget)
+  }
+);}
+
+
+
+
+
+export const getReplaceBudgetsMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceBudgets>>, TError,{data: BodyType<Budget[]>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof replaceBudgets>>, TError,{data: BodyType<Budget[]>}, TContext> => {
+
+const mutationKey = ['replaceBudgets'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceBudgets>>, {data: BodyType<Budget[]>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  replaceBudgets(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplaceBudgetsMutationResult = NonNullable<Awaited<ReturnType<typeof replaceBudgets>>>
+    export type ReplaceBudgetsMutationBody = BodyType<Budget[]>
+    export type ReplaceBudgetsMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Replace all monthly limits
+ */
+export const useReplaceBudgets = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceBudgets>>, TError,{data: BodyType<Budget[]>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof replaceBudgets>>,
+        TError,
+        {data: BodyType<Budget[]>},
+        TContext
+      > => {
+      return useMutation(getReplaceBudgetsMutationOptions(options));
+    }
 
 export const getListIncomesUrl = () => {
 

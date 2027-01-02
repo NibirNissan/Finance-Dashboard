@@ -91,6 +91,15 @@ CREATE TABLE IF NOT EXISTS expenses (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- ── budgets ────────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS budgets (
+  user_id  INTEGER       NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  category TEXT          NOT NULL,
+  amount   NUMERIC(12,2) NOT NULL,
+  PRIMARY KEY (user_id, category)
+);
+
 -- ── incomes ────────────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS incomes (

@@ -25,7 +25,6 @@ import {
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
-  ChevronRight,
   Clock,
   Download,
   Plus,
@@ -35,6 +34,7 @@ import {
 } from "lucide-react";
 import { AnimatedMoney } from "@/components/animated-money";
 import { APP_ICON_URL } from "@/components/app-icon";
+import { CategoryBars } from "@/components/category-bars";
 import { useExpenseEditor } from "@/components/expense-editor";
 import { ExpenseRow } from "@/components/expense-row";
 import { PageHeader } from "@/components/page-header";
@@ -322,32 +322,7 @@ export default function Dashboard() {
                 </div>
                 <span className="font-mono text-xs text-muted-foreground">{selectedMonth.replace("-", " / ")}</span>
               </div>
-              <div className="mt-5 grid gap-1">
-                {grouped.map(({ category, total: amount }) => {
-                  const percentage = total ? (amount / total) * 100 : 0;
-                  return (
-                    <button
-                      key={category}
-                      type="button"
-                      onClick={() => showCategory(category)}
-                      data-testid={`category-row-${category}`}
-                      title={`See ${category} expenses`}
-                      className="-mx-2 block rounded-lg px-2 py-2 text-left transition hover:bg-muted/60"
-                    >
-                      <span className="mb-1.5 flex items-center justify-between text-sm">
-                        <span className="font-medium">{category}</span>
-                        <span className="flex items-center gap-1 font-mono text-xs text-muted-foreground">
-                          {money(amount)}
-                          <ChevronRight aria-hidden size={14} />
-                        </span>
-                      </span>
-                      <span className="block h-2 overflow-hidden rounded-full bg-muted">
-                        <span className="block h-full rounded-full transition-all duration-700" style={{ width: `${percentage}%`, backgroundColor: colorOf(category) }} />
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <CategoryBars categories={grouped} total={total} onPick={showCategory} />
             </section>
           </div>
           {/* Spending trend chart */}
