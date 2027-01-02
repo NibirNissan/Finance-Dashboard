@@ -60,7 +60,7 @@ function MonthView({ expenses, month }: { expenses: Expense[]; month: string }) 
 
 function Stat({ label, value, note }: { label: string; value: ReactNode; note: string }) {
   return (
-    <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+    <div className="flow rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
       <p className="text-sm text-muted-foreground">{label}</p>
       <p className="mt-3 text-2xl font-semibold tracking-tight lg:text-3xl">{value}</p>
       <p className="mt-2 text-xs text-muted-foreground">{note}</p>
@@ -89,7 +89,7 @@ function DailyChart({ insights, month }: { insights: MonthInsights; month: strin
   const dateOf = (number: number) => prettyDate(`${month}-${String(number).padStart(2, "0")}`);
 
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6 md:p-8">
+    <section className="flow rounded-2xl border bg-card p-5 shadow-sm sm:p-6 md:p-8">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
         <h2 className="font-serif text-2xl">Day by day</h2>
         <p data-testid="text-day-readout" className="text-sm text-muted-foreground">
@@ -137,7 +137,7 @@ function CategoryChanges({ insights, against }: { insights: MonthInsights; again
   const { colorOf } = useExpenseEditor();
 
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6 md:p-8">
+    <section className="flow rounded-2xl border bg-card p-5 shadow-sm sm:p-6 md:p-8">
       <h2 className="font-serif text-2xl">What changed</h2>
       <p className="mt-1 text-sm text-muted-foreground">Each category against {against}, biggest change first.</p>
       <ul className="mt-5 divide-y">
@@ -145,7 +145,7 @@ function CategoryChanges({ insights, against }: { insights: MonthInsights; again
           const change = total - previous;
           const Icon = change > 0 ? ArrowUp : ArrowDown;
           return (
-            <li key={category} className="flex items-center gap-3 py-3.5 text-sm">
+            <li key={category} className="flow-row flex items-center gap-3 py-3.5 text-sm">
               <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: colorOf(category) }} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-medium">{category || "No category"}</span>

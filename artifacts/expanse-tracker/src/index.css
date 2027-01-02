@@ -86,9 +86,6 @@
   body { @apply font-sans antialiased bg-background text-foreground; margin: 0; }
   button, input, select { font: inherit; }
 }
-@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-.rise { animation: rise .55s cubic-bezier(.22,1,.36,1) both; }
-.delay-1 { animation-delay: .08s; } .delay-2 { animation-delay: .16s; } .delay-3 { animation-delay: .24s; }
 /* `backwards`, not `both`: a transform left behind would trap fixed children */
 @keyframes page-enter { from { opacity: 0; transform: translateY(14px); } }
 .page-enter { animation: page-enter .42s cubic-bezier(.22,1,.36,1) backwards; }
@@ -118,6 +115,51 @@
 ::view-transition-old(root) { animation: none; }
 ::view-transition-new(root) { animation: theme-reveal .8s cubic-bezier(.65,0,.35,1) both; mix-blend-mode: normal; }
 .theme-switching, .theme-switching * { transition: none !important; }
+/* ── Scroll flow ──────────────────────────────────────────────────────────────
+   Driven by the scroll position itself, so things move exactly as far as the finger
+   does, both ways. `flow` is for cards, `flow-row` for list lines and headings.
+   `overflow: hidden` on a parent would capture the timeline: use `overflow-clip`.
+   Browsers without scroll timelines show everything in place, without motion. */
+.scroll-progress { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) and (animation-range: entry 0% exit 100%) {
+    /* Phones: the tab bar covers the bottom, so arriving starts above it */
+    .app-canvas { --flow-bottom: calc(3.5rem + env(safe-area-inset-bottom)); }
+    @media (width >= 48rem) { .app-canvas { --flow-bottom: 0px; } }
+
+    /* Fills point outward only. At rest nothing applies, so rows can still fade when deleted */
+    .flow, .flow-row {
+      animation: flow-in linear backwards, flow-out linear forwards;
+      animation-timeline: view(block 0px var(--flow-bottom, 0px));
+    }
+    /* Arriving ends within the page's bottom padding, so the last card always settles */
+    .flow { animation-range: entry-crossing 0px entry-crossing 160px, exit-crossing max(40%, 100% - 160px) exit-crossing 100%; }
+    .flow-row { animation-name: flow-row-in, flow-out; animation-range: entry-crossing 0px entry-crossing 104px, exit-crossing 20% exit-crossing 100%; }
+
+    .flow-title { transform-origin: left bottom; animation: flow-title linear both; animation-timeline: scroll(root); animation-range: 0px 140px; }
+    .flow-drift { animation: flow-drift linear both; animation-timeline: scroll(root); animation-range: 0px 480px; }
+    .scroll-progress {
+      display: block; position: fixed; inset: 0 0 auto; z-index: 30; height: 3px; pointer-events: none;
+      background: hsl(var(--accent)); transform: scaleX(0); transform-origin: left;
+      animation: scroll-progress linear both; animation-timeline: scroll(root);
+    }
+  }
+}
+@keyframes flow-in {
+  0% { opacity: 0; translate: 0 56px; scale: .92; }
+  45% { opacity: .8; translate: 0 18px; scale: .972; }
+  80% { opacity: 1; translate: 0 -3px; scale: 1.004; }
+  100% { opacity: 1; translate: 0 0; scale: 1; }
+}
+@keyframes flow-row-in {
+  0% { opacity: 0; translate: 0 32px; scale: .94; }
+  60% { opacity: .9; translate: 0 6px; scale: .99; }
+  100% { opacity: 1; translate: 0 0; scale: 1; }
+}
+@keyframes flow-out { to { opacity: .3; translate: 0 18px; scale: .95; } }
+@keyframes flow-title { to { opacity: .15; translate: 0 22px; scale: .92; } }
+@keyframes flow-drift { to { translate: -36px 90px; scale: 1.2; } }
+@keyframes scroll-progress { to { transform: scaleX(1); } }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) {

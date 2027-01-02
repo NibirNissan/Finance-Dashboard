@@ -8,7 +8,7 @@ import {
   getGetMonthlySummaryQueryKey,
   getGetExpenseHistoryQueryKey,
 } from "@workspace/api-client-react";
-import { AnimatePresence, m } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import {
   BarChart,
   Bar,
@@ -46,14 +46,6 @@ const pdfMoney = (amount: number) =>
     maximumFractionDigits: 2,
   }).format(amount)}`;
 const ROWS_SHOWN = 8;
-
-/** Fades a section up the first time it scrolls into view. */
-const reveal = {
-  initial: { opacity: 0, y: 18 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, margin: "0px 0px -40px 0px" },
-  transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] },
-} as const;
 
 export default function Dashboard() {
   const { user } = useLocalUser();
@@ -270,8 +262,8 @@ export default function Dashboard() {
         </PageHeader>
          <div className="mx-auto max-w-[1240px] px-4 pb-28 pt-5 sm:px-5 sm:pt-7 md:px-10 md:py-10">
           <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
-             <section className="feature-card relative overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground shadow-lg sm:p-6 md:p-8 rise">
-              <div className="absolute -right-10 -top-16 size-64 rounded-full border-[28px] border-accent/20" />
+             <section className="flow feature-card relative overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground shadow-lg sm:p-6 md:p-8">
+              <div className="flow-drift absolute -right-10 -top-16 size-64 rounded-full border-[28px] border-accent/20" />
               <div className="absolute -bottom-24 right-28 size-56 rounded-full border border-sidebar-primary/20" />
               <div className="relative">
                 <div className="flex items-center justify-between">
@@ -291,7 +283,7 @@ export default function Dashboard() {
                 </div>
               </div>
             </section>
-             <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6 md:p-8 rise delay-1">
+             <section className="flow rounded-2xl border bg-card p-5 shadow-sm sm:p-6 md:p-8">
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[.15em] text-muted-foreground">The shape of it</p>
@@ -318,7 +310,7 @@ export default function Dashboard() {
             </section>
           </div>
           {/* Spending trend chart */}
-          <m.section {...reveal} className="mt-8 rounded-2xl border bg-card p-6 shadow-sm md:p-8">
+          <section className="flow mt-8 rounded-2xl border bg-card p-6 shadow-sm md:p-8">
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[.15em] text-muted-foreground">Month over month</p>
@@ -391,10 +383,10 @@ export default function Dashboard() {
                 </ResponsiveContainer>
               );
             })()}
-          </m.section>
+          </section>
 
-          <m.section {...reveal} className="mt-8">
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <section className="mt-8">
+            <div className="flow-row mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[.15em] text-muted-foreground">The paper trail</p>
                  <h2 className="mt-1 font-serif text-2xl sm:text-3xl">Recent expenses</h2>
@@ -412,7 +404,7 @@ export default function Dashboard() {
                 ))}
               </div>
             </div>
-            <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+            <div className="overflow-clip rounded-2xl border bg-card shadow-sm">
               {list.isLoading ? (
                 <div className="grid gap-3 p-5">{[1, 2, 3].map((item) => <div key={item} className="h-14 animate-pulse rounded-lg bg-muted" />)}</div>
               ) : list.isError ? (
@@ -451,7 +443,7 @@ export default function Dashboard() {
                 </div>
               )}
             </div>
-          </m.section>
+          </section>
           <footer className="mt-8 flex items-center justify-between border-t border-border/70 pt-5 text-xs text-muted-foreground">
             <span>Expense Tracker · a calmer view of spending</span><span className="font-mono">{expenses.length} in {monthLabel(selectedMonth)}</span>
           </footer>

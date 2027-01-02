@@ -29,7 +29,7 @@ export function PageHeader({
   return (
     <header className="border-b border-border/70 px-4 py-5 sm:px-5 md:px-10 md:py-7">
       <div className="flex items-center justify-between gap-4">
-        <div>
+        <div className="flow-title">
           <p className="text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">{eyebrow}</p>
           <h1 className="mt-1 font-serif text-3xl tracking-tight md:text-4xl">{title}</h1>
         </div>
