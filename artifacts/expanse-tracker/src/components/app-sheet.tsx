@@ -1,8 +1,10 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Drawer as DrawerPrimitive } from "vaul";
 import { X } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useVisibleArea } from "@/hooks/use-visible-area";
 
 interface AppSheetProps {
   open: boolean;
@@ -17,6 +19,14 @@ interface AppSheetProps {
 export function AppSheet({ open, onOpenChange, title, closeTestId, onOpenAutoFocus, children }: AppSheetProps) {
   const isMobile = useIsMobile();
   const close = () => onOpenChange(false);
+  const area = useVisibleArea(open && isMobile);
+  const body = useRef<HTMLDivElement>(null);
+
+  // The sheet gets shorter when the keyboard opens, which can hide the field being typed in
+  useEffect(() => {
+    const field = document.activeElement;
+    if (area?.keyboardOpen && body.current?.contains(field)) field?.scrollIntoView({ block: "nearest" });
+  }, [area?.keyboardOpen, area?.height]);
 
   if (isMobile) {
     return (
@@ -26,7 +36,14 @@ export function AppSheet({ open, onOpenChange, title, closeTestId, onOpenAutoFoc
           <DrawerPrimitive.Content
             aria-describedby={undefined}
             onOpenAutoFocus={onOpenAutoFocus}
-            className="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-3xl border-t bg-card outline-none"
+            // The drawer also sizes itself around the keyboard, but it measures while still
+            // sliding in and ends up with its top above the screen. Hence the "!" overrides.
+            style={
+              area
+                ? ({ "--visible-bottom": `${area.bottom}px`, "--visible-height": `${area.height}px` } as CSSProperties)
+                : undefined
+            }
+            className="fixed inset-x-0 bottom-(--visible-bottom,0px)! z-50 flex h-auto! max-h-[min(92dvh,calc(var(--visible-height,100dvh)-0.5rem))] flex-col rounded-t-3xl border-t bg-card outline-none"
           >
             <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-border" />
             <SheetHeader
@@ -34,7 +51,14 @@ export function AppSheet({ open, onOpenChange, title, closeTestId, onOpenAutoFoc
               onClose={close}
               closeTestId={closeTestId}
             />
-            {children}
+            {/* While typing, a swipe here scrolls the form. Dragging the sheet would close the keyboard. */}
+            <div
+              ref={body}
+              data-vaul-no-drag={area?.keyboardOpen ? "" : undefined}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              {children}
+            </div>
           </DrawerPrimitive.Content>
         </DrawerPrimitive.Portal>
       </DrawerPrimitive.Root>
