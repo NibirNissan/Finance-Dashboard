@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useLocalUser } from "@/hooks/use-local-user";
 import { useToast } from "@/hooks/use-toast";
+import { ExportCard } from "@/components/export-card";
 import { InstallCard } from "@/components/install-app";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
@@ -158,6 +159,8 @@ export default function Profile() {
             {saving ? "Saving…" : "Save changes"}
           </Button>
         </form>
+
+        <ExportCard />
 
         <InstallCard />
 

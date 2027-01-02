@@ -53,6 +53,7 @@
 ### User Profile
 - [x] View name, email (read-only — managed by Clerk), account type, phone
 - [x] Edit name and phone
+- [x] Download every expense and income as Excel (one sheet each) or CSV (one table), made in the browser (`export-records.ts`)
 - [x] Sign out via Clerk `signOut()`
 
 ### Pricing Page (`/pricing`)
