@@ -1,4 +1,5 @@
 import app from "./app";
+import { startBillReminders } from "./lib/billReminders";
 import { startKeepAlive } from "./lib/keepAlive";
 import { logger } from "./lib/logger";
 import { runMigrations } from "./lib/migrate";
@@ -26,6 +27,7 @@ runMigrations()
       }
       logger.info({ port }, "Server listening");
       startKeepAlive();
+      startBillReminders();
     });
   })
   .catch((err) => {

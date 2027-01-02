@@ -87,3 +87,37 @@ async function trim(cache) {
     keys.slice(0, Math.max(0, keys.length - MAX_ENTRIES)).map((key) => cache.delete(key)),
   );
 }
+
+// ── Bill reminders ──────────────────────────────────────────────────────────
+
+self.addEventListener("push", (event) => {
+  // Browsers require every push to show something, even an unreadable one
+  let message = { title: "Expense Tracker", body: "", path: "" };
+  try {
+    message = { ...message, ...event.data.json() };
+  } catch {
+    // keep the plain message
+  }
+  event.waitUntil(
+    self.registration.showNotification(message.title, {
+      body: message.body,
+      icon: `${scopePath}icons/icon-192.png`,
+      tag: "bill-reminder", // a newer reminder replaces one still on screen
+      renotify: true,
+      data: { path: message.path },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.path ?? "", self.registration.scope).href;
+  event.waitUntil(openApp(url));
+});
+
+async function openApp(url) {
+  const [open] = await self.clients.matchAll({ type: "window" });
+  if (!open) return self.clients.openWindow(url);
+  await open.focus();
+  if (open.url !== url) await open.navigate(url);
+}
