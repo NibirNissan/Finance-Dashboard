@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LogOut, Save, User } from "lucide-react";
+import { ChevronRight, LogOut, Save, User, UsersRound } from "lucide-react";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -158,6 +158,15 @@ export default function Profile() {
             {saving ? "Saving…" : "Save changes"}
           </Button>
         </form>
+
+        <Link href="/family" data-testid="link-family" className="flex items-center gap-4 rounded-2xl border border-border bg-card p-6 shadow-sm transition hover:bg-muted/50">
+          <UsersRound className="size-5 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">Family</span>
+            <span className="block text-sm text-muted-foreground">Share one book of expenses with the people at home</span>
+          </span>
+          <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+        </Link>
 
         <InstallCard />
 

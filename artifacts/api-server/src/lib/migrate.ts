@@ -48,6 +48,11 @@ DO $$ BEGIN
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
+DO $$ BEGIN
+  CREATE TYPE family_role AS ENUM ('owner', 'member');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
 -- ── users ──────────────────────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS users (
@@ -76,6 +81,26 @@ CREATE TABLE IF NOT EXISTS categories (
   sort_order INTEGER     NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- ── families ───────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS families (
+  id                SERIAL PRIMARY KEY,
+  name              TEXT        NOT NULL,
+  invite_code       TEXT        UNIQUE,
+  invite_expires_at TIMESTAMPTZ,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- One row per person: nobody is in two families at once
+CREATE TABLE IF NOT EXISTS family_members (
+  user_id   INTEGER     PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  family_id INTEGER     NOT NULL REFERENCES families(id) ON DELETE CASCADE,
+  role      family_role NOT NULL DEFAULT 'member',
+  joined_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS family_members_family ON family_members (family_id);
 
 -- ── expenses ───────────────────────────────────────────────────────────────
 
@@ -232,7 +257,12 @@ END $$;
 
 ALTER TABLE expenses
   ADD COLUMN IF NOT EXISTS type expense_type NOT NULL DEFAULT 'one-time',
-  ADD COLUMN IF NOT EXISTS note TEXT;
+  ADD COLUMN IF NOT EXISTS note TEXT,
+  -- Empty for personal entries, which is every entry made before families existed.
+  -- When a family ends, its entries go back to whoever added them.
+  ADD COLUMN IF NOT EXISTS family_id INTEGER REFERENCES families(id) ON DELETE SET NULL;
+
+CREATE INDEX IF NOT EXISTS expenses_family_date ON expenses (family_id, date) WHERE family_id IS NOT NULL;
 
 ALTER TABLE pricing_plans
   ADD COLUMN IF NOT EXISTS plan_name          TEXT,

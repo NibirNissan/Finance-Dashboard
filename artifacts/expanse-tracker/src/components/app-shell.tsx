@@ -13,12 +13,15 @@ import {
   TrendingUp,
   User,
   Users,
+  UsersRound,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { AppIcon } from "@/components/app-icon";
+import { BookSwitch } from "@/components/book-switch";
 import { ExpenseEditorProvider, useExpenseEditor } from "@/components/expense-editor";
 import { IncomeEditorProvider, useIncomeEditor } from "@/components/income-editor";
 import { ModeSwitch } from "@/components/mode-switch";
+import { BookProvider, useBook } from "@/hooks/use-book";
 import { useLocalUser } from "@/hooks/use-local-user";
 import { useScrollingDown } from "@/hooks/use-scrolling-down";
 import { useLedgerMode } from "@/lib/ledger-mode";
@@ -36,6 +39,7 @@ interface NavItem {
 
 const SHARED_ITEMS: NavItem[] = [
   { path: "/profile", label: "Profile", icon: User, tab: true },
+  { path: "/family", label: "Family", icon: UsersRound },
   { path: "/pricing", label: "Pricing", icon: Sparkles },
 ];
 const EXPENSE_ITEMS: NavItem[] = [
@@ -70,8 +74,17 @@ const backToTop = (event: MouseEvent) => {
  * Frame around every signed-in page. It stays mounted while pages change, which
  * is what lets the sidebar highlight slide and the content fade in.
  */
-export function AppShell({ path, children }: { path: string; children: ReactNode }) {
+export function AppShell(props: { path: string; children: ReactNode }) {
+  return (
+    <BookProvider>
+      <Shell {...props} />
+    </BookProvider>
+  );
+}
+
+function Shell({ path, children }: { path: string; children: ReactNode }) {
   const mode = useLedgerMode();
+  const { book } = useBook();
   const canAdd = NAV_ITEMS[mode].some((item) => item.path === path && item.canAdd);
 
   return (
@@ -83,8 +96,12 @@ export function AppShell({ path, children }: { path: string; children: ReactNode
               <Sidebar path={path} mode={mode} />
               <main className="pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:ml-[238px] md:pb-0">
                 {/* Above the page, so the highlight slides while the page under it changes */}
-                <div className="px-4 pt-3 sm:px-5 md:hidden"><ModeSwitch mode={mode} /></div>
-                <div key={path} className="page-enter">
+                <div className="px-4 pt-3 sm:px-5 md:hidden">
+                  <ModeSwitch mode={mode} />
+                  {canAdd && mode === "expense" && <BookSwitch />}
+                </div>
+                {/* A new key for the other book too, so no filter or month carries over */}
+                <div key={canAdd ? `${path} ${book}` : path} className="page-enter">
                   {children}
                 </div>
               </main>
@@ -109,7 +126,10 @@ function Sidebar({ path, mode }: { path: string; mode: LedgerMode }) {
         <AppIcon />
         <span className="whitespace-nowrap font-serif text-[23px] tracking-tight">Expense Tracker</span>
       </div>
-      <div className="mt-8"><ModeSwitch mode={mode} dark /></div>
+      <div className="mt-8">
+        <ModeSwitch mode={mode} dark />
+        {mode === "expense" && <BookSwitch dark />}
+      </div>
       <div className="mt-7 text-[10px] font-semibold uppercase tracking-[.18em] text-sidebar-foreground/45">
         {mode === "income" ? "What you earn" : "Your money, clearly"}
       </div>

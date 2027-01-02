@@ -20,6 +20,10 @@ export const HealthCheckResponse = zod.object({
 /**
  * @summary List expenses
  */
+export const ListExpensesQueryParams = zod.object({
+  "book": zod.enum(['personal', 'family']).optional().describe('The person\'s own expenses, or the ones shared with their family. Defaults to personal.')
+})
+
 export const listExpensesResponseNoteMax = 500;
 
 
@@ -32,7 +36,11 @@ export const ListExpensesResponseItem = zod.object({
   "date": zod.coerce.date(),
   "type": zod.enum(['recurring', 'one-time']),
   "note": zod.string().max(listExpensesResponseNoteMax).nullish(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "addedBy": zod.object({
+  "id": zod.number(),
+  "name": zod.string()
+}).optional().describe('Who added it. Only sent for the family book.')
 })
 export const ListExpensesResponse = zod.array(ListExpensesResponseItem)
 
@@ -40,6 +48,10 @@ export const ListExpensesResponse = zod.array(ListExpensesResponseItem)
 /**
  * @summary Create an expense
  */
+export const CreateExpenseQueryParams = zod.object({
+  "book": zod.enum(['personal', 'family']).optional().describe('The person\'s own expenses, or the ones shared with their family. Defaults to personal.')
+})
+
 export const createExpenseBodyTitleMax = 120;
 
 export const createExpenseBodyAmountExclusiveMin = 0;
@@ -70,7 +82,11 @@ export const CreateExpenseResponse = zod.object({
   "date": zod.coerce.date(),
   "type": zod.enum(['recurring', 'one-time']),
   "note": zod.string().max(createExpenseResponseNoteMax).nullish(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "addedBy": zod.object({
+  "id": zod.number(),
+  "name": zod.string()
+}).optional().describe('Who added it. Only sent for the family book.')
 })
 
 
@@ -158,7 +174,11 @@ export const UpdateExpenseResponse = zod.object({
   "date": zod.coerce.date(),
   "type": zod.enum(['recurring', 'one-time']),
   "note": zod.string().max(updateExpenseResponseNoteMax).nullish(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "addedBy": zod.object({
+  "id": zod.number(),
+  "name": zod.string()
+}).optional().describe('Who added it. Only sent for the family book.')
 })
 
 
@@ -183,6 +203,7 @@ export const getExpenseHistoryQueryToRegExp = new RegExp('^\\d{4}-\\d{2}$');
 
 
 export const GetExpenseHistoryQueryParams = zod.object({
+  "book": zod.enum(['personal', 'family']).optional().describe('The person\'s own expenses, or the ones shared with their family. Defaults to personal.'),
   "from": zod.coerce.string().regex(getExpenseHistoryQueryFromRegExp).optional().describe('Start month in YYYY-MM format. Defaults to 6 months ago.'),
   "to": zod.coerce.string().regex(getExpenseHistoryQueryToRegExp).optional().describe('End month in YYYY-MM format. Defaults to the current month.')
 })
@@ -211,6 +232,7 @@ export const getMonthlySummaryQueryMonthRegExp = new RegExp('^\\d{4}-\\d{2}$');
 
 
 export const GetMonthlySummaryQueryParams = zod.object({
+  "book": zod.enum(['personal', 'family']).optional().describe('The person\'s own expenses, or the ones shared with their family. Defaults to personal.'),
   "month": zod.coerce.string().regex(getMonthlySummaryQueryMonthRegExp).optional().describe('Month in YYYY-MM format. Defaults to the current month.')
 })
 
@@ -343,5 +365,154 @@ export const DeleteIncomeParams = zod.object({
 })
 
 export const DeleteIncomeResponse = zod.void()
+
+
+/**
+ * @summary The family this person is in, if any
+ */
+export const GetFamilyResponse = zod.object({
+  "family": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "role": zod.enum(['owner', 'member']),
+  "members": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "role": zod.enum(['owner', 'member'])
+})).describe('Longest-standing first'),
+  "invite": zod.object({
+  "code": zod.string(),
+  "expiresAt": zod.coerce.date()
+}).optional().describe('The invite that works now. Only the owner sees it.')
+}),zod.null()])
+})
+
+
+/**
+ * @summary Start a family and become its owner
+ */
+export const createFamilyBodyNameMax = 60;
+
+
+
+export const CreateFamilyBody = zod.object({
+  "name": zod.string().min(1).max(createFamilyBodyNameMax)
+})
+
+export const CreateFamilyResponse = zod.object({
+  "family": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "role": zod.enum(['owner', 'member']),
+  "members": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "role": zod.enum(['owner', 'member'])
+})).describe('Longest-standing first'),
+  "invite": zod.object({
+  "code": zod.string(),
+  "expiresAt": zod.coerce.date()
+}).optional().describe('The invite that works now. Only the owner sees it.')
+}),zod.null()])
+})
+
+
+/**
+ * @summary Make a new invite link, which ends the one before it (owner only)
+ */
+export const CreateFamilyInviteResponse = zod.object({
+  "family": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "role": zod.enum(['owner', 'member']),
+  "members": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "role": zod.enum(['owner', 'member'])
+})).describe('Longest-standing first'),
+  "invite": zod.object({
+  "code": zod.string(),
+  "expiresAt": zod.coerce.date()
+}).optional().describe('The invite that works now. Only the owner sees it.')
+}),zod.null()])
+})
+
+
+/**
+ * @summary What an invite leads to, for the person to check before joining
+ */
+export const GetFamilyInviteParams = zod.object({
+  "code": zod.coerce.string()
+})
+
+export const GetFamilyInviteResponse = zod.object({
+  "familyName": zod.string(),
+  "invitedBy": zod.string(),
+  "memberCount": zod.number()
+})
+
+
+/**
+ * @summary Join a family with an invite
+ */
+export const joinFamilyBodyCodeMax = 64;
+
+
+
+export const JoinFamilyBody = zod.object({
+  "code": zod.string().min(1).max(joinFamilyBodyCodeMax)
+})
+
+export const JoinFamilyResponse = zod.object({
+  "family": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "role": zod.enum(['owner', 'member']),
+  "members": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "role": zod.enum(['owner', 'member'])
+})).describe('Longest-standing first'),
+  "invite": zod.object({
+  "code": zod.string(),
+  "expiresAt": zod.coerce.date()
+}).optional().describe('The invite that works now. Only the owner sees it.')
+}),zod.null()])
+})
+
+
+/**
+ * What the person added stays in the family book. When the last person leaves, the family ends and each entry goes back to whoever added it.
+ * @summary Leave the family
+ */
+export const LeaveFamilyResponse = zod.void()
+
+
+/**
+ * @summary Remove someone from the family (owner only)
+ */
+
+
+
+export const RemoveFamilyMemberParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const RemoveFamilyMemberResponse = zod.object({
+  "family": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "role": zod.enum(['owner', 'member']),
+  "members": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "role": zod.enum(['owner', 'member'])
+})).describe('Longest-standing first'),
+  "invite": zod.object({
+  "code": zod.string(),
+  "expiresAt": zod.coerce.date()
+}).optional().describe('The invite that works now. Only the owner sees it.')
+}),zod.null()])
+})
 
 

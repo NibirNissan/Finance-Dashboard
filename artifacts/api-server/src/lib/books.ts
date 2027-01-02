@@ -1,0 +1,50 @@
+import { and, eq, isNull, or } from "drizzle-orm";
+import type { SQL } from "drizzle-orm";
+import { db, expensesTable, familyMembersTable } from "@workspace/db";
+import type { Book } from "@workspace/api-zod";
+
+export interface Membership {
+  familyId: number;
+  role: "owner" | "member";
+}
+
+export async function membershipOf(userId: number): Promise<Membership | null> {
+  const [membership] = await db
+    .select({ familyId: familyMembersTable.familyId, role: familyMembersTable.role })
+    .from(familyMembersTable)
+    .where(eq(familyMembersTable.userId, userId))
+    .limit(1);
+  return membership ?? null;
+}
+
+/** Which entries a book holds, and the family new ones belong to. */
+export interface OpenBook {
+  entries: SQL;
+  familyId: number | null;
+}
+
+/** Null when the family book is asked for by someone who is not in a family. */
+export async function openBook(userId: number, book: Book = "personal"): Promise<OpenBook | null> {
+  if (book === "personal") {
+    return {
+      entries: and(eq(expensesTable.userId, userId), isNull(expensesTable.familyId))!,
+      familyId: null,
+    };
+  }
+  const membership = await membershipOf(userId);
+  if (!membership) return null;
+  return { entries: eq(expensesTable.familyId, membership.familyId), familyId: membership.familyId };
+}
+
+/**
+ * People change what they added themselves; a family's owner can change all of
+ * its entries. Someone who left can no longer change what stayed behind.
+ */
+export async function changeableBy(userId: number): Promise<SQL> {
+  const own = eq(expensesTable.userId, userId);
+  const personal = and(own, isNull(expensesTable.familyId))!;
+  const membership = await membershipOf(userId);
+  if (!membership) return personal;
+  const shared = eq(expensesTable.familyId, membership.familyId);
+  return or(personal, membership.role === "owner" ? shared : and(own, shared))!;
+}

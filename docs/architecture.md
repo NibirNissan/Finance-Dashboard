@@ -44,6 +44,7 @@ All table definitions live in `lib/db/src/schema/`:
 |---|---|
 | `users.ts` | `users` — Clerk auth, roles, subscription, account type |
 | `expenses.ts` | `expenses` — per-user expense records with type enum |
+| `families.ts` | `families`, `family_members` — people who share one book of expenses; one family per person |
 | `incomes.ts` | `incomes` — money earned (business, freelance, job), separate from expenses |
 | `categories.ts` | `categories` — admin-managed categories |
 | `pricing-plans.ts` | `pricing_plans` — subscription tiers |
@@ -82,6 +83,18 @@ lib/
 2. On first authenticated request, the API's `requireAuth` middleware JIT-provisions a local `users` row linked by `clerk_user_id`
 3. New users (no `account_type` set) are redirected to `/onboarding` to pick "Single Person" or "Family" before reaching the dashboard
 4. Session cookies carry the Clerk JWT — no Bearer tokens needed on the web frontend
+
+---
+
+## Family sharing
+
+Each expense is in one of two books. `expenses.family_id` is null for a personal entry and set for one in the family's shared book; `user_id` is always who added it.
+
+- The expense endpoints take `?book=family`. Without it they only ever return or create personal entries. `lib/books.ts` holds the rules for both books.
+- Members change their own shared entries; the owner can change all of them. Incomes are never shared.
+- The owner invites with a link (`/join/<code>`) that works for 7 days. A new link, or removing someone, ends the old one.
+- When someone leaves, their entries stay in the family book. An owner who leaves hands the family to its longest-standing member. When the last person leaves, the family is deleted and each entry goes back to the personal book of whoever added it.
+- In the web app, `useBook()` says which book is open. Anything that reads or saves expenses should pass `bookParams(book)`.
 
 ---
 

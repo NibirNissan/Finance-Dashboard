@@ -27,6 +27,8 @@ import Expenses from "@/pages/expenses";
 import Income from "@/pages/income";
 import IncomeClients from "@/pages/income-clients";
 import IncomePayments from "@/pages/income-payments";
+import Family from "@/pages/family";
+import Join from "@/pages/join";
 import Insights from "@/pages/insights";
 import Recurring from "@/pages/recurring";
 import Profile from "@/pages/profile";
@@ -35,6 +37,7 @@ import Admin from "@/pages/admin";
 import Onboarding from "@/pages/onboarding";
 import { useLocalUser } from "@/hooks/use-local-user";
 import { ThemeProvider } from "@/hooks/use-theme";
+import { invitePath, keptInvite } from "@/lib/family-invite";
 import { MODE_HOME, rememberedMode } from "@/lib/ledger-mode";
 
 // ── Clerk config (copy verbatim — resolved at runtime from hostname) ──────────
@@ -168,7 +171,9 @@ function HomeRedirect() {
   const [, navigate] = useLocation();
 
   useEffect(() => {
-    if (isLoaded && isSignedIn) navigate(MODE_HOME[rememberedMode()]);
+    if (!isLoaded || !isSignedIn) return;
+    const invite = keptInvite();
+    navigate(invite ? invitePath(invite) : MODE_HOME[rememberedMode()]);
   }, [isSignedIn, isLoaded, navigate]);
 
   if (!isLoaded) return null;
@@ -207,6 +212,9 @@ function OnboardingRoute() {
   useEffect(() => {
     if (!isLoaded) return;
     if (!isSignedIn) { navigate("/sign-in"); return; }
+    // Came from a family's invite, and joining answers this page's question
+    const invite = keptInvite();
+    if (invite) { navigate(invitePath(invite)); return; }
     // Already onboarded — send to dashboard
     if (!userLoading && user && user.accountType !== null) {
       navigate("/dashboard");
@@ -243,6 +251,7 @@ const SHELL_PAGES: Record<string, ComponentType> = {
   "/income": Income,
   "/income/payments": IncomePayments,
   "/income/clients": IncomeClients,
+  "/family": Family,
   "/profile": Profile,
   "/pricing": () => <Pricing inShell />,
 };
@@ -289,6 +298,9 @@ function Router() {
       {/* REQUIRED: /*? optional wildcard handles Clerk's OAuth sub-paths */}
       <Route path="/sign-in/*?" component={SignInPage} />
       <Route path="/sign-up/*?" component={SignUpPage} />
+      <Route path="/join/:code">
+        {({ code }) => <ThemeProvider><Join code={code} /></ThemeProvider>}
+      </Route>
       <Route path="/onboarding" component={OnboardingRoute} />
       <Route path="/admin">
         {() => <AdminRoute component={Admin} />}

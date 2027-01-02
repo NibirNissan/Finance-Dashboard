@@ -17,6 +17,11 @@ export const ExpenseType = {
   'one-time': 'one-time',
 } as const;
 
+export interface Person {
+  id: number;
+  name: string;
+}
+
 export interface Expense {
   id: number;
   title: string;
@@ -30,6 +35,71 @@ export interface Expense {
      */
   note?: string | null;
   createdAt: string;
+  /** Who added it. Only sent for the family book. */
+  addedBy?: Person;
+}
+
+export type Book = typeof Book[keyof typeof Book];
+
+
+export const Book = {
+  personal: 'personal',
+  family: 'family',
+} as const;
+
+export type FamilyRole = typeof FamilyRole[keyof typeof FamilyRole];
+
+
+export const FamilyRole = {
+  owner: 'owner',
+  member: 'member',
+} as const;
+
+export interface FamilyMember {
+  id: number;
+  name: string;
+  role: FamilyRole;
+}
+
+export interface FamilyInvite {
+  code: string;
+  expiresAt: string;
+}
+
+export interface Family {
+  id: number;
+  name: string;
+  role: FamilyRole;
+  /** Longest-standing first */
+  members: FamilyMember[];
+  /** The invite that works now. Only the owner sees it. */
+  invite?: FamilyInvite;
+}
+
+export interface MyFamily {
+  family: Family | null;
+}
+
+export interface FamilyInput {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+}
+
+export interface JoinFamilyInput {
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  code: string;
+}
+
+export interface FamilyInvitePreview {
+  familyName: string;
+  invitedBy: string;
+  memberCount: number;
 }
 
 export type ExpenseInputType = typeof ExpenseInputType[keyof typeof ExpenseInputType];
@@ -200,7 +270,27 @@ export interface ErrorResponse {
   error: string;
 }
 
+export type BookParameter = Book;
+
+export type ListExpensesParams = {
+/**
+ * The person's own expenses, or the ones shared with their family. Defaults to personal.
+ */
+book?: BookParameter;
+};
+
+export type CreateExpenseParams = {
+/**
+ * The person's own expenses, or the ones shared with their family. Defaults to personal.
+ */
+book?: BookParameter;
+};
+
 export type GetExpenseHistoryParams = {
+/**
+ * The person's own expenses, or the ones shared with their family. Defaults to personal.
+ */
+book?: BookParameter;
 /**
  * Start month in YYYY-MM format. Defaults to 6 months ago.
  * @pattern ^\d{4}-\d{2}$
@@ -214,6 +304,10 @@ to?: string;
 };
 
 export type GetMonthlySummaryParams = {
+/**
+ * The person's own expenses, or the ones shared with their family. Defaults to personal.
+ */
+book?: BookParameter;
 /**
  * Month in YYYY-MM format. Defaults to the current month.
  * @pattern ^\d{4}-\d{2}$

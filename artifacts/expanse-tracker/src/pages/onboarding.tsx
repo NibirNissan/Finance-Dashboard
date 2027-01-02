@@ -66,7 +66,8 @@ export default function Onboarding() {
       }
       // Invalidate profile so the guard re-fetches with the new accountType
       await queryClient.invalidateQueries({ queryKey: ["local-user-profile"] });
-      navigate("/dashboard");
+      // Family: straight to inviting the others
+      navigate(selected === "Family" ? "/family" : "/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
       setSaving(false);

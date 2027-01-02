@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
+import { bookParams, useBook } from "@/hooks/use-book";
 import { useLocalUser } from "@/hooks/use-local-user";
 import {
   useGetExpenseHistory,
@@ -36,6 +37,7 @@ import {
 import { AnimatedMoney } from "@/components/animated-money";
 import { APP_ICON_URL } from "@/components/app-icon";
 import { useExpenseEditor } from "@/components/expense-editor";
+import { FamilyPrompt } from "@/components/family-prompt";
 import { ExpenseRow } from "@/components/expense-row";
 import { PageHeader } from "@/components/page-header";
 import { dateOnly, money, monthLabel, prettyDate, shiftMonth, thisMonth } from "@/lib/expense-format";
@@ -59,6 +61,7 @@ const reveal = {
 
 export default function Dashboard() {
   const { user } = useLocalUser();
+  const { book, family } = useBook();
   const { list, allCategories, colorOf, openAdd, landed, rowKeyOf } = useExpenseEditor();
   const [, navigate] = useLocation();
   const [showAll, setShowAll] = useState(false);
@@ -81,19 +84,21 @@ export default function Dashboard() {
   const historyTo = selectedMonth;
   const historyFrom = useMemo(() => shiftMonth(selectedMonth, -5), [selectedMonth]);
 
+  const summaryParams = { month: selectedMonth, ...bookParams(book) };
+  const historyParams = { from: historyFrom, to: historyTo, ...bookParams(book) };
   const summary = useGetMonthlySummary(
-    { month: selectedMonth },
+    summaryParams,
     {
       query: {
-        queryKey: getGetMonthlySummaryQueryKey({ month: selectedMonth }),
+        queryKey: getGetMonthlySummaryQueryKey(summaryParams),
       },
     },
   );
   const history = useGetExpenseHistory(
-    { from: historyFrom, to: historyTo },
+    historyParams,
     {
       query: {
-        queryKey: getGetExpenseHistoryQueryKey({ from: historyFrom, to: historyTo }),
+        queryKey: getGetExpenseHistoryQueryKey(historyParams),
       },
     },
   );
@@ -255,7 +260,7 @@ export default function Dashboard() {
           </div>
         )}
         <PageHeader
-          eyebrow="Personal ledger"
+          eyebrow={book === "family" ? (family?.name ?? "Family ledger") : "Personal ledger"}
           title={<>Good morning, {user?.name?.split(" ")[0] ?? "there"}<span className="text-accent">.</span></>}
         >
            <div className="mx-auto mt-5 flex max-w-[1240px] items-center justify-between gap-3 sm:mt-6">
@@ -292,6 +297,7 @@ export default function Dashboard() {
           </div>
         </PageHeader>
          <div className="mx-auto max-w-[1240px] px-4 pb-28 pt-5 sm:px-5 sm:pt-7 md:px-10 md:py-10">
+          <FamilyPrompt />
           <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
              <section className="feature-card relative overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground shadow-lg sm:p-6 md:p-8 rise">
               <div className="absolute -right-10 -top-16 size-64 rounded-full border-[28px] border-accent/20" />

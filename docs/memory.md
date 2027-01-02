@@ -31,6 +31,12 @@
 - [x] Delete expense with confirmation modal
 - [x] Add by voice (Bangla or English): the recording goes to `POST /api/expenses/from-speech`, where Gemini listens to it and picks out items and prices (a second model steps in when the first is out of quota), and nothing is saved until the person confirms the summary. While recording, the words show live: the browser streams the microphone to Gemini Live with a one-time token from `POST /api/expenses/live-captions` (`live-captions.ts`); these captions are only feedback and fail silently. Without `GEMINI_API_KEY`, or when Gemini fails, `spoken-expenses.ts` reads typed text or the browser's own speech recognition with built-in rules
 
+### Family sharing
+- [x] `/family`: start a family, invite with a link, see what each person spent this month, remove people, leave
+- [x] "Only me / Family" switch above the expense pages once in a family; remembered on the device
+- [x] Existing expenses stay personal; only what is added in the family book is shared. Income is never shared
+- [x] Free on every plan: no plan check is made
+
 ### Income (a separate ledger)
 - [x] Expense / Income switch in the sidebar, and above the page on phones; the app reopens in the mode used last on that device (`ledger-mode.ts`)
 - [x] Income lives in its own `incomes` table and `/api/incomes` routes and never enters expense totals

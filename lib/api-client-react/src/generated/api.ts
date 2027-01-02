@@ -20,16 +20,22 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  CreateExpenseParams,
   ErrorResponse,
   Expense,
   ExpenseInput,
+  FamilyInput,
+  FamilyInvitePreview,
   GetExpenseHistoryParams,
   GetMonthlySummaryParams,
   HealthStatus,
   Income,
   IncomeInput,
+  JoinFamilyInput,
+  ListExpensesParams,
   LiveCaptions,
   MonthlySummary,
+  MyFamily,
   SpokenExpenses,
   SpokenExpensesInput
 } from './api.schemas';
@@ -139,20 +145,27 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
 
 
 
-export const getListExpensesUrl = () => {
+export const getListExpensesUrl = (params?: ListExpensesParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/expenses`
+  return stringifiedParams.length > 0 ? `/api/expenses?${stringifiedParams}` : `/api/expenses`
 }
 
 /**
  * @summary List expenses
  */
-export const listExpenses = async ( options?: Parameters<typeof customFetch>[1]): Promise<Expense[]> => {
+export const listExpenses = async (params?: ListExpensesParams, options?: Parameters<typeof customFetch>[1]): Promise<Expense[]> => {
 
-  return customFetch<Expense[]>(getListExpensesUrl(),
+  return customFetch<Expense[]>(getListExpensesUrl(params),
   {
     ...options,
     method: 'GET'
@@ -165,23 +178,23 @@ export const listExpenses = async ( options?: Parameters<typeof customFetch>[1])
 
 
 
-export const getListExpensesQueryKey = () => {
+export const getListExpensesQueryKey = (params?: ListExpensesParams,) => {
     return [
-    `/api/expenses`
+    `/api/expenses`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getListExpensesQueryOptions = <TData = Awaited<ReturnType<typeof listExpenses>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listExpenses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListExpensesQueryOptions = <TData = Awaited<ReturnType<typeof listExpenses>>, TError = ErrorType<unknown>>(params?: ListExpensesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listExpenses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getListExpensesQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getListExpensesQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listExpenses>>> = ({ signal }) => listExpenses({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listExpenses>>> = ({ signal }) => listExpenses(params, { signal, ...requestOptions });
 
 
 
@@ -199,11 +212,11 @@ export type ListExpensesQueryError = ErrorType<unknown>
  */
 
 export function useListExpenses<TData = Awaited<ReturnType<typeof listExpenses>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listExpenses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: ListExpensesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listExpenses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getListExpensesQueryOptions(options)
+  const queryOptions = getListExpensesQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
@@ -216,20 +229,28 @@ export function useListExpenses<TData = Awaited<ReturnType<typeof listExpenses>>
 
 
 
-export const getCreateExpenseUrl = () => {
+export const getCreateExpenseUrl = (params?: CreateExpenseParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/api/expenses`
+  return stringifiedParams.length > 0 ? `/api/expenses?${stringifiedParams}` : `/api/expenses`
 }
 
 /**
  * @summary Create an expense
  */
-export const createExpense = async (expenseInput: ExpenseInput, options?: Parameters<typeof customFetch>[1]): Promise<Expense> => {
+export const createExpense = async (expenseInput: ExpenseInput,
+    params?: CreateExpenseParams, options?: Parameters<typeof customFetch>[1]): Promise<Expense> => {
 
-  return customFetch<Expense>(getCreateExpenseUrl(),
+  return customFetch<Expense>(getCreateExpenseUrl(params),
   {
     ...options,
     method: 'POST',
@@ -243,8 +264,8 @@ export const createExpense = async (expenseInput: ExpenseInput, options?: Parame
 
 
 export const getCreateExpenseMutationOptions = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createExpense>>, TError,{data: BodyType<ExpenseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof createExpense>>, TError,{data: BodyType<ExpenseInput>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createExpense>>, TError,{data: BodyType<ExpenseInput>;params?: CreateExpenseParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createExpense>>, TError,{data: BodyType<ExpenseInput>;params?: CreateExpenseParams}, TContext> => {
 
 const mutationKey = ['createExpense'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -256,10 +277,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createExpense>>, {data: BodyType<ExpenseInput>}> = (props) => {
-          const {data} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createExpense>>, {data: BodyType<ExpenseInput>;params?: CreateExpenseParams}> = (props) => {
+          const {data,params} = props ?? {};
 
-          return  createExpense(data,requestOptions)
+          return  createExpense(data,params,requestOptions)
         }
 
 
@@ -277,11 +298,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Create an expense
  */
 export const useCreateExpense = <TError = ErrorType<ErrorResponse>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createExpense>>, TError,{data: BodyType<ExpenseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createExpense>>, TError,{data: BodyType<ExpenseInput>;params?: CreateExpenseParams}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof createExpense>>,
         TError,
-        {data: BodyType<ExpenseInput>},
+        {data: BodyType<ExpenseInput>;params?: CreateExpenseParams},
         TContext
       > => {
       return useMutation(getCreateExpenseMutationOptions(options));
@@ -1029,5 +1050,515 @@ export const useDeleteIncome = <TError = ErrorType<ErrorResponse>,
         TContext
       > => {
       return useMutation(getDeleteIncomeMutationOptions(options));
+    }
+
+export const getGetFamilyUrl = () => {
+
+
+
+
+  return `/api/family`
+}
+
+/**
+ * @summary The family this person is in, if any
+ */
+export const getFamily = async ( options?: Parameters<typeof customFetch>[1]): Promise<MyFamily> => {
+
+  return customFetch<MyFamily>(getGetFamilyUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFamilyQueryKey = () => {
+    return [
+    `/api/family`
+    ] as const;
+    }
+
+
+export const getGetFamilyQueryOptions = <TData = Awaited<ReturnType<typeof getFamily>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFamily>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFamilyQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFamily>>> = ({ signal }) => getFamily({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFamily>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetFamilyQueryResult = NonNullable<Awaited<ReturnType<typeof getFamily>>>
+export type GetFamilyQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary The family this person is in, if any
+ */
+
+export function useGetFamily<TData = Awaited<ReturnType<typeof getFamily>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFamily>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetFamilyQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateFamilyUrl = () => {
+
+
+
+
+  return `/api/family`
+}
+
+/**
+ * @summary Start a family and become its owner
+ */
+export const createFamily = async (familyInput: FamilyInput, options?: Parameters<typeof customFetch>[1]): Promise<MyFamily> => {
+
+  return customFetch<MyFamily>(getCreateFamilyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(familyInput)
+  }
+);}
+
+
+
+
+
+export const getCreateFamilyMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFamily>>, TError,{data: BodyType<FamilyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createFamily>>, TError,{data: BodyType<FamilyInput>}, TContext> => {
+
+const mutationKey = ['createFamily'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFamily>>, {data: BodyType<FamilyInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createFamily(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateFamilyMutationResult = NonNullable<Awaited<ReturnType<typeof createFamily>>>
+    export type CreateFamilyMutationBody = BodyType<FamilyInput>
+    export type CreateFamilyMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Start a family and become its owner
+ */
+export const useCreateFamily = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFamily>>, TError,{data: BodyType<FamilyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createFamily>>,
+        TError,
+        {data: BodyType<FamilyInput>},
+        TContext
+      > => {
+      return useMutation(getCreateFamilyMutationOptions(options));
+    }
+
+export const getCreateFamilyInviteUrl = () => {
+
+
+
+
+  return `/api/family/invite`
+}
+
+/**
+ * @summary Make a new invite link, which ends the one before it (owner only)
+ */
+export const createFamilyInvite = async ( options?: Parameters<typeof customFetch>[1]): Promise<MyFamily> => {
+
+  return customFetch<MyFamily>(getCreateFamilyInviteUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getCreateFamilyInviteMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFamilyInvite>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createFamilyInvite>>, TError,void, TContext> => {
+
+const mutationKey = ['createFamilyInvite'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFamilyInvite>>, void> = () => {
+
+
+          return  createFamilyInvite(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateFamilyInviteMutationResult = NonNullable<Awaited<ReturnType<typeof createFamilyInvite>>>
+
+    export type CreateFamilyInviteMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Make a new invite link, which ends the one before it (owner only)
+ */
+export const useCreateFamilyInvite = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFamilyInvite>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createFamilyInvite>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreateFamilyInviteMutationOptions(options));
+    }
+
+export const getGetFamilyInviteUrl = (code: string,) => {
+
+
+
+
+  return `/api/family/invites/${code}`
+}
+
+/**
+ * @summary What an invite leads to, for the person to check before joining
+ */
+export const getFamilyInvite = async (code: string, options?: Parameters<typeof customFetch>[1]): Promise<FamilyInvitePreview> => {
+
+  return customFetch<FamilyInvitePreview>(getGetFamilyInviteUrl(code),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFamilyInviteQueryKey = (code: string,) => {
+    return [
+    `/api/family/invites/${code}`
+    ] as const;
+    }
+
+
+export const getGetFamilyInviteQueryOptions = <TData = Awaited<ReturnType<typeof getFamilyInvite>>, TError = ErrorType<ErrorResponse>>(code: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFamilyInvite>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFamilyInviteQueryKey(code);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFamilyInvite>>> = ({ signal }) => getFamilyInvite(code, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: code !== null && code !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFamilyInvite>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetFamilyInviteQueryResult = NonNullable<Awaited<ReturnType<typeof getFamilyInvite>>>
+export type GetFamilyInviteQueryError = ErrorType<ErrorResponse>
+
+
+/**
+ * @summary What an invite leads to, for the person to check before joining
+ */
+
+export function useGetFamilyInvite<TData = Awaited<ReturnType<typeof getFamilyInvite>>, TError = ErrorType<ErrorResponse>>(
+ code: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFamilyInvite>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetFamilyInviteQueryOptions(code,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getJoinFamilyUrl = () => {
+
+
+
+
+  return `/api/family/join`
+}
+
+/**
+ * @summary Join a family with an invite
+ */
+export const joinFamily = async (joinFamilyInput: JoinFamilyInput, options?: Parameters<typeof customFetch>[1]): Promise<MyFamily> => {
+
+  return customFetch<MyFamily>(getJoinFamilyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(joinFamilyInput)
+  }
+);}
+
+
+
+
+
+export const getJoinFamilyMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinFamily>>, TError,{data: BodyType<JoinFamilyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof joinFamily>>, TError,{data: BodyType<JoinFamilyInput>}, TContext> => {
+
+const mutationKey = ['joinFamily'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof joinFamily>>, {data: BodyType<JoinFamilyInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  joinFamily(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type JoinFamilyMutationResult = NonNullable<Awaited<ReturnType<typeof joinFamily>>>
+    export type JoinFamilyMutationBody = BodyType<JoinFamilyInput>
+    export type JoinFamilyMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Join a family with an invite
+ */
+export const useJoinFamily = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof joinFamily>>, TError,{data: BodyType<JoinFamilyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof joinFamily>>,
+        TError,
+        {data: BodyType<JoinFamilyInput>},
+        TContext
+      > => {
+      return useMutation(getJoinFamilyMutationOptions(options));
+    }
+
+export const getLeaveFamilyUrl = () => {
+
+
+
+
+  return `/api/family/leave`
+}
+
+/**
+ * What the person added stays in the family book. When the last person leaves, the family ends and each entry goes back to whoever added it.
+ * @summary Leave the family
+ */
+export const leaveFamily = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getLeaveFamilyUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getLeaveFamilyMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveFamily>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof leaveFamily>>, TError,void, TContext> => {
+
+const mutationKey = ['leaveFamily'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof leaveFamily>>, void> = () => {
+
+
+          return  leaveFamily(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type LeaveFamilyMutationResult = NonNullable<Awaited<ReturnType<typeof leaveFamily>>>
+
+    export type LeaveFamilyMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Leave the family
+ */
+export const useLeaveFamily = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof leaveFamily>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof leaveFamily>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getLeaveFamilyMutationOptions(options));
+    }
+
+export const getRemoveFamilyMemberUrl = (id: number,) => {
+
+
+
+
+  return `/api/family/members/${id}`
+}
+
+/**
+ * @summary Remove someone from the family (owner only)
+ */
+export const removeFamilyMember = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<MyFamily> => {
+
+  return customFetch<MyFamily>(getRemoveFamilyMemberUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveFamilyMemberMutationOptions = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeFamilyMember>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeFamilyMember>>, TError,{id: number}, TContext> => {
+
+const mutationKey = ['removeFamilyMember'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeFamilyMember>>, {id: number}> = (props) => {
+          const {id} = props ?? {};
+
+          return  removeFamilyMember(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveFamilyMemberMutationResult = NonNullable<Awaited<ReturnType<typeof removeFamilyMember>>>
+
+    export type RemoveFamilyMemberMutationError = ErrorType<ErrorResponse>
+
+    /**
+ * @summary Remove someone from the family (owner only)
+ */
+export const useRemoveFamilyMember = <TError = ErrorType<ErrorResponse>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeFamilyMember>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof removeFamilyMember>>,
+        TError,
+        {id: number},
+        TContext
+      > => {
+      return useMutation(getRemoveFamilyMemberMutationOptions(options));
     }
 

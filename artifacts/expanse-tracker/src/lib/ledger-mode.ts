@@ -7,7 +7,7 @@ export type LedgerMode = "expense" | "income";
 const STORAGE_KEY = "expanse-mode";
 export const MODE_HOME: Record<LedgerMode, string> = { expense: "/dashboard", income: "/income" };
 /** Pages that belong to neither ledger, so they stay in the one the person came from. */
-const SHARED_PAGES = ["/profile", "/pricing"];
+const SHARED_PAGES = ["/profile", "/family", "/pricing"];
 
 /** The ledger last open on this device. */
 export function rememberedMode(): LedgerMode {

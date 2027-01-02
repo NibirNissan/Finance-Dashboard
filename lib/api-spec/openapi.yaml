@@ -14,6 +14,8 @@ tags:
     description: Expense tracking operations
   - name: incomes
     description: Money earned, kept apart from expenses
+  - name: family
+    description: People who share one book of expenses
 paths:
   /healthz:
     get:
@@ -33,6 +35,8 @@ paths:
       operationId: listExpenses
       tags: [expenses]
       summary: List expenses
+      parameters:
+        - $ref: "#/components/parameters/Book"
       responses:
         "200":
           description: Expenses ordered by date
@@ -46,6 +50,8 @@ paths:
       operationId: createExpense
       tags: [expenses]
       summary: Create an expense
+      parameters:
+        - $ref: "#/components/parameters/Book"
       requestBody:
         required: true
         content:
@@ -190,6 +196,7 @@ paths:
       tags: [expenses]
       summary: Get monthly totals history over a date range
       parameters:
+        - $ref: "#/components/parameters/Book"
         - name: from
           in: query
           required: false
@@ -225,6 +232,7 @@ paths:
       tags: [expenses]
       summary: Get monthly expense summary
       parameters:
+        - $ref: "#/components/parameters/Book"
         - name: month
           in: query
           required: false
@@ -329,8 +337,176 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /family:
+    get:
+      operationId: getFamily
+      tags: [family]
+      summary: The family this person is in, if any
+      responses:
+        "200":
+          description: The family, or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyFamily"
+    post:
+      operationId: createFamily
+      tags: [family]
+      summary: Start a family and become its owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FamilyInput"
+      responses:
+        "201":
+          description: The new family
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyFamily"
+        "400":
+          description: Invalid name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Already in a family
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /family/invite:
+    post:
+      operationId: createFamilyInvite
+      tags: [family]
+      summary: Make a new invite link, which ends the one before it (owner only)
+      responses:
+        "200":
+          description: The family with its new invite
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyFamily"
+        "403":
+          description: Not the owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /family/invites/{code}:
+    get:
+      operationId: getFamilyInvite
+      tags: [family]
+      summary: What an invite leads to, for the person to check before joining
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The family behind the invite
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyInvitePreview"
+        "404":
+          description: Unknown or expired invite
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /family/join:
+    post:
+      operationId: joinFamily
+      tags: [family]
+      summary: Join a family with an invite
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/JoinFamilyInput"
+      responses:
+        "200":
+          description: The family joined
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyFamily"
+        "404":
+          description: Unknown or expired invite
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Already in a family, or the family is full
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /family/leave:
+    post:
+      operationId: leaveFamily
+      tags: [family]
+      summary: Leave the family
+      description: >-
+        What the person added stays in the family book. When the last person
+        leaves, the family ends and each entry goes back to whoever added it.
+      responses:
+        "204":
+          description: Left
+        "404":
+          description: Not in a family
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /family/members/{id}:
+    delete:
+      operationId: removeFamilyMember
+      tags: [family]
+      summary: Remove someone from the family (owner only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: number
+            minimum: 1
+      responses:
+        "200":
+          description: The family without them
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyFamily"
+        "403":
+          description: Not the owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Not in this family
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 components:
   parameters:
+    Book:
+      name: book
+      in: query
+      required: false
+      description: The person's own expenses, or the ones shared with their family. Defaults to personal.
+      schema:
+        $ref: "#/components/schemas/Book"
     IncomeId:
       name: id
       in: path
@@ -377,7 +553,95 @@ components:
         createdAt:
           type: string
           format: date-time
+        addedBy:
+          description: Who added it. Only sent for the family book.
+          $ref: "#/components/schemas/Person"
       required: [id, title, amount, category, date, type, createdAt]
+    Book:
+      type: string
+      enum: [personal, family]
+    Person:
+      type: object
+      properties:
+        id:
+          type: number
+        name:
+          type: string
+      required: [id, name]
+    FamilyRole:
+      type: string
+      enum: [owner, member]
+    FamilyMember:
+      type: object
+      properties:
+        id:
+          type: number
+        name:
+          type: string
+        role:
+          $ref: "#/components/schemas/FamilyRole"
+      required: [id, name, role]
+    FamilyInvite:
+      type: object
+      properties:
+        code:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required: [code, expiresAt]
+    Family:
+      type: object
+      properties:
+        id:
+          type: number
+        name:
+          type: string
+        role:
+          $ref: "#/components/schemas/FamilyRole"
+        members:
+          description: Longest-standing first
+          type: array
+          items:
+            $ref: "#/components/schemas/FamilyMember"
+        invite:
+          description: The invite that works now. Only the owner sees it.
+          $ref: "#/components/schemas/FamilyInvite"
+      required: [id, name, role, members]
+    MyFamily:
+      type: object
+      properties:
+        family:
+          oneOf:
+            - $ref: "#/components/schemas/Family"
+            - type: "null"
+      required: [family]
+    FamilyInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+      required: [name]
+    JoinFamilyInput:
+      type: object
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 64
+      required: [code]
+    FamilyInvitePreview:
+      type: object
+      properties:
+        familyName:
+          type: string
+        invitedBy:
+          type: string
+        memberCount:
+          type: number
+      required: [familyName, invitedBy, memberCount]
     ExpenseInput:
       type: object
       properties:
