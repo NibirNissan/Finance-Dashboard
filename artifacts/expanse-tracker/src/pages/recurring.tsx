@@ -46,11 +46,11 @@ function RecurringList({ expenses }: { expenses: Expense[] }) {
   return (
     <div className="grid grid-cols-1 gap-8">
       <section className="grid gap-4 sm:grid-cols-2">
-        <div className="feature-card rounded-2xl bg-primary p-5 text-primary-foreground shadow-lg sm:p-6">
+        <div className="flow feature-card rounded-2xl bg-primary p-5 text-primary-foreground shadow-lg sm:p-6">
           <p className="text-sm text-primary-foreground/70">Added in {monthLabel(month)}</p>
           <p data-testid="text-recurring-added" className="mt-3 font-mono text-3xl tracking-[-.06em]">{money(addedTotal)}</p>
         </div>
-        <div className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+        <div className="flow rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
           <p className="text-sm text-muted-foreground">Still to add, at the last price</p>
           <p data-testid="text-recurring-due" className="mt-3 font-mono text-3xl tracking-[-.06em]">{money(dueTotal)}</p>
         </div>
@@ -101,8 +101,8 @@ function RecurringList({ expenses }: { expenses: Expense[] }) {
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="mb-3 font-serif text-2xl">{title}</h2>
-      <div className="divide-y overflow-hidden rounded-2xl border bg-card shadow-sm">{children}</div>
+      <h2 className="flow-row mb-3 font-serif text-2xl">{title}</h2>
+      <div className="divide-y overflow-clip rounded-2xl border bg-card shadow-sm">{children}</div>
     </section>
   );
 }
@@ -112,7 +112,7 @@ function Item({ item: { latest }, children }: { item: RecurringItem; children?: 
   const color = colorOf(latest.category);
 
   return (
-    <div className="flex items-center gap-3 px-4 py-4 md:px-6">
+    <div className="flow-row flex items-center gap-3 px-4 py-4 md:px-6">
       <div className="grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold" style={{ backgroundColor: categoryTint(color), color }}>
         {latest.title.slice(0, 1).toUpperCase()}
       </div>

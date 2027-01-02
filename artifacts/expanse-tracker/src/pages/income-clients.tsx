@@ -44,12 +44,12 @@ function Clients({ incomes }: { incomes: Income[] }) {
         <p className="text-sm text-muted-foreground"><span className="font-semibold text-foreground">{clients.length}</span> in total, all time</p>
         <p className="font-mono text-lg font-medium">{money(sumOf(incomes))}</p>
       </div>
-      <ul className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+      <ul className="overflow-clip rounded-2xl border bg-card shadow-sm">
         {clients.map((client) => {
           const color = kindColor(client.incomes[0].kind);
           const clientKinds = ALL_KINDS.filter((kind) => client.incomes.some((income) => income.kind === kind));
           return (
-            <li key={client.key} className="border-b last:border-0">
+            <li key={client.key} className="flow-row border-b last:border-0">
               <Link href={`/income/payments?client=${encodeURIComponent(client.name)}`} data-testid={`link-client-${client.key}`} className="flex items-center gap-3 px-4 py-4 outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 md:px-6">
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold" style={{ backgroundColor: categoryTint(color), color: `color-mix(in srgb, ${color} 60%, hsl(var(--foreground)))` }}>
                   {client.name.slice(0, 1).toUpperCase()}

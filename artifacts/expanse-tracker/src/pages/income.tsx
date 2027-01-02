@@ -88,8 +88,8 @@ function Overview({ incomes, month }: { incomes: Income[]; month: string }) {
       </div>
 
       <div className="grid gap-5 lg:grid-cols-[1.35fr_1fr]">
-        <section className="feature-card relative overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground shadow-lg sm:p-6 md:p-8">
-          <div className="absolute -right-10 -top-16 size-64 rounded-full border-[28px] border-accent/20" />
+        <section className="flow feature-card relative overflow-hidden rounded-2xl bg-primary p-5 text-primary-foreground shadow-lg sm:p-6 md:p-8">
+          <div className="flow-drift absolute -right-10 -top-16 size-64 rounded-full border-[28px] border-accent/20" />
           <div className="relative">
             <div className="flex items-center justify-between">
               <p className="text-sm text-primary-foreground/65">Received in {monthLabel(month)}</p>
@@ -121,11 +121,11 @@ function Overview({ incomes, month }: { incomes: Income[]; month: string }) {
                 <Breakdown title="For what" groups={groupBy(inMonth, "work")} empty="Fill in the work or product when adding income to see it here." />
               </div>
               <section className="mt-3">
-                <div className="mb-4 flex items-end justify-between gap-3">
+                <div className="flow-row mb-4 flex items-end justify-between gap-3">
                   <h2 className="font-serif text-2xl sm:text-3xl">Payments in {monthLabel(month).split(" ")[0]}</h2>
                   <Link href="/income/payments" className="py-2 text-sm font-semibold text-muted-foreground underline underline-offset-4 transition hover:text-foreground">See all</Link>
                 </div>
-                <div key={`${month}-${kind}`} className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+                <div key={`${month}-${kind}`} className="overflow-clip rounded-2xl border bg-card shadow-sm">
                   <AnimatePresence initial={false}>
                     {inMonth.slice(0, ROWS_SHOWN).map((income) => <IncomeRow key={income.id} income={income} />)}
                   </AnimatePresence>
@@ -148,7 +148,7 @@ function Breakdown({ title, groups, empty }: { title: string; groups: IncomeGrou
   }
 
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6 md:p-8">
+    <section className="flow rounded-2xl border bg-card p-5 shadow-sm sm:p-6 md:p-8">
       <h2 className="font-serif text-xl sm:text-2xl">{title}</h2>
       {rows.length === 0 && <p className="mt-4 text-sm text-muted-foreground">{empty}</p>}
       <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -180,7 +180,7 @@ function MonthsChart({ incomes, month }: { incomes: Income[]; month: string }) {
   const tick = { fontSize: 11, fill: "hsl(var(--muted-foreground))" };
 
   return (
-    <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6 md:p-8">
+    <section className="flow rounded-2xl border bg-card p-5 shadow-sm sm:p-6 md:p-8">
       <h2 className="font-serif text-xl sm:text-2xl">Month by month</h2>
       <div className="mt-5">
         {data.every((entry) => entry.total === 0) ? (

@@ -108,11 +108,11 @@ function Payments({ incomes }: { incomes: Income[] }) {
         <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-6">
           {groupIncomesByMonth(found.slice(0, limit)).map((group) => (
             <section key={group.month}>
-              <div className="mb-2 flex items-baseline justify-between gap-4 px-1">
+              <div className="flow-row mb-2 flex items-baseline justify-between gap-4 px-1">
                 <h2 className="font-serif text-xl">{monthLabel(group.month)}</h2>
                 <span className="font-mono text-xs text-muted-foreground">{money(monthTotals.get(group.month) ?? 0)}</span>
               </div>
-              <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
+              <div className="overflow-clip rounded-2xl border bg-card shadow-sm">
                 {/* Remounted when the filter changes: only real edits should animate rows */}
                 <AnimatePresence initial={false} key={JSON.stringify(filter)}>
                   {group.incomes.map((income) => <IncomeRow key={income.id} income={income} />)}

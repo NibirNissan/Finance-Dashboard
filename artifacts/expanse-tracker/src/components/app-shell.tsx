@@ -80,6 +80,7 @@ export function AppShell({ path, children }: { path: string; children: ReactNode
         <ExpenseEditorProvider shortcut={canAdd && mode === "expense"}>
           <IncomeEditorProvider active={mode === "income"} shortcut={canAdd && mode === "income"}>
             <div className="app-canvas grain min-h-[100dvh] bg-background">
+              <div aria-hidden className="scroll-progress" />
               <Sidebar path={path} mode={mode} />
               <main className="pb-[calc(3.5rem+env(safe-area-inset-bottom))] md:ml-[238px] md:pb-0">
                 {/* Above the page, so the highlight slides while the page under it changes */}
